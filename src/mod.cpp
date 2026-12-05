@@ -24,6 +24,10 @@ void Mod::OnGameTick(cube::Game* game) {
     raceSystem->Update(game, player);
 }
 
+void Mod::OnGetKeyboardState(BYTE* diKeys) {
+    if (!raceSystem) return;
+    raceSystem->OnGetKeyboardState(diKeys);
+}
 
 void Mod::OnCreatureHPCalculated(cube::Creature* creature, float* hp) {
     raceSystem->OnHPCalculated(creature, hp);

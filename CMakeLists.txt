@@ -7,5 +7,6 @@ add_library(RaceModificationMod-v0.0.1 SHARED
 "src/systems/race_expansion_system.cpp"
 "src/mod.cpp"
 "src/enums/races.h"
-"src/enums/classes.h")
+"src/enums/classes.h"
+"src/enums/npc_class_types.h")
 target_link_libraries(RaceModificationMod-v0.0.1 LINK_PUBLIC CWSDK)

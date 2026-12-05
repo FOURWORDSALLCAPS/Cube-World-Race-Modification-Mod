@@ -2,14 +2,30 @@
 #include "../../CWSDK/cwsdk.h"
 #include "../enums/races.h"
 #include "../enums/classes.h"
+#include "../enums/npc_class_types.h"
 
 class RaceSystem {
 private:
     int currentRace = -1;
 
+    // World clock sample — restored when sleep anim fires or inn dialog is forced closed.
+    bool hasTimeSample = false;
+    int lastWorldDay = 0;
+    float lastWorldTimeMs = 0.f;
+
+    cube::Game* tickGame = nullptr;
+    cube::Creature* tickPlayer = nullptr;
+    bool blockInnkeeperUseKey = false;
+
     void ApplyAppearance(cube::Creature* player);
     void UpdateSwimMovementBoost(cube::Game* game, cube::Creature* player);
     void ApplyStaminaCostPatch(cube::Creature* player);
+    void BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player);
+    void ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player);
+    bool IsSleeping(cube::Creature* player) const;
+    bool IsInteractingWithInnKeeper(cube::Game* game) const;
+    bool IsNearInnKeeper(cube::Game* game, cube::Creature* player) const;
+
 
     bool IsPlayerInWater(cube::Game* game, cube::Creature* player);
     bool IsPlayerOnBoat(cube::Game* game, cube::Creature* player);
@@ -30,6 +46,7 @@ private:
 
 public:
     void Update(cube::Game* game, cube::Creature* player);
+    void OnGetKeyboardState(BYTE* diKeys);
 
     void Initialize();
     void OnHPCalculated(cube::Creature* creature, float* hp);

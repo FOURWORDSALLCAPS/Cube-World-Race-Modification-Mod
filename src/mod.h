@@ -14,6 +14,7 @@ public:
 
     virtual void Initialize() override;
     virtual void OnGameTick(cube::Game* game) override;
+    virtual void OnGetKeyboardState(BYTE* diKeys) override;
     virtual void OnCreatureHPCalculated(cube::Creature* creature, float* hp) override;
     virtual void OnCreatureManaGenerationCalculated(cube::Creature* creature, float* manaGeneration) override;
     virtual void OnCreatureAttackPowerCalculated(cube::Creature* creature, float* power) override;

@@ -1,20 +1,131 @@
 #include "race_system.h"
 #include "../memory_helper.h"
 #include "../hooks/on_swim_movement.h"
-
 cube::Creature* g_swimPlayer = nullptr;
 float g_swimMult = 1.0f;
 
 
 void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
+    tickGame = game;
+    tickPlayer = player;
+    blockInnkeeperUseKey = false;
+
     if (player->entity_data.race != currentRace) {
         currentRace = player->entity_data.race;
         ApplyStaminaCostPatch(player);
+        hasTimeSample = false;
     }
     ApplyAppearance(player);
     UpdateSwimMovementBoost(game, player);
+    BlockTimeSkipIfDark(game, player);
+    ForbidInnKeeperDialogIfDark(game, player);
 }
 
+// CE 1.0.0-1: bed/bedroll sleep pose. Boat is 64 — do not collide.
+static constexpr int kSleepAnimationStateId = 56;
+static constexpr int64_t kInnKeeperBlockRangeDots = 4 * (int64_t)cube::DOTS_PER_BLOCK;
+
+bool RaceSystem::IsSleeping(cube::Creature* player) const {
+    if (!player) return false;
+    return player->animation_state.current_animation_state_id == kSleepAnimationStateId;
+}
+
+bool RaceSystem::IsInteractingWithInnKeeper(cube::Game* game) const {
+    if (!game) return false;
+    // gijsgroenewegen/CWSDK Game.h: field_1EA0 = class type of shopkeeper.
+    return game->field_1EA0 == (int)NpcClassType::InnKeeper;
+}
+
+bool RaceSystem::IsNearInnKeeper(cube::Game* game, cube::Creature* player) const {
+    if (!game || !game->world || !player) return false;
+
+    const auto& ppos = player->entity_data.position;
+    for (cube::Creature* creature : game->world->creatures) {
+        if (!creature) continue;
+        if (creature->entity_data.classType != (unsigned char)NpcClassType::InnKeeper) {
+            continue;
+        }
+        const auto& cpos = creature->entity_data.position;
+        const int64_t dx = cpos.x - ppos.x;
+        const int64_t dy = cpos.y - ppos.y;
+        const int64_t dz = cpos.z - ppos.z;
+        if (dx <= kInnKeeperBlockRangeDots && dx >= -kInnKeeperBlockRangeDots
+            && dy <= kInnKeeperBlockRangeDots && dy >= -kInnKeeperBlockRangeDots
+            && dz <= kInnKeeperBlockRangeDots && dz >= -kInnKeeperBlockRangeDots) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player) {
+    if (!game || !player || !IsDarkRace(player->entity_data.race)) {
+        return;
+    }
+
+    // Prevent opening: suppress Use while looking at a creature near an innkeeper.
+    if (game->looking_at_creature && IsNearInnKeeper(game, player)) {
+        blockInnkeeperUseKey = true;
+    }
+
+    if (!IsInteractingWithInnKeeper(game)) {
+        return;
+    }
+
+    // Dialog already open — force close and undo any time skip from payment.
+    player->interactions.push_back(cube::Interaction(cube::Interaction::EndTalk));
+    game->field_1EA0 = 0;
+    game->field_1E98 = 0;
+
+    if (hasTimeSample && game->world) {
+        game->world->state.day = lastWorldDay;
+        game->world->SetTime(lastWorldTimeMs);
+    }
+}
+
+void RaceSystem::OnGetKeyboardState(BYTE* diKeys) {
+    if (!blockInnkeeperUseKey || !diKeys || !tickGame) return;
+
+    auto clearKey = [&](int32_t dik) {
+        if (dik >= 0 && dik < 256) {
+            diKeys[dik] &= (BYTE)~0x80;
+        }
+    };
+    clearKey(tickGame->controls.button_use);
+    clearKey(tickGame->controls.button_use_2);
+}
+
+void RaceSystem::BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player) {
+    if (!game || !game->world || !player) return;
+
+    const int day = game->world->state.day;
+    const float timeMs = game->world->GetTime();
+
+    if (!IsDarkRace(player->entity_data.race)) {
+        hasTimeSample = true;
+        lastWorldDay = day;
+        lastWorldTimeMs = timeMs;
+        return;
+    }
+
+    if (!hasTimeSample) {
+        hasTimeSample = true;
+        lastWorldDay = day;
+        lastWorldTimeMs = timeMs;
+        return;
+    }
+
+    if (IsSleeping(player)) {
+        player->animation_state.current_animation_state_id = 0;
+        player->animation_state.current_animation_state_timer = 0;
+        game->world->state.day = lastWorldDay;
+        game->world->SetTime(lastWorldTimeMs);
+        return;
+    }
+
+    lastWorldDay = day;
+    lastWorldTimeMs = timeMs;
+}
 
 bool RaceSystem::IsPlayerInWater(cube::Game* game, cube::Creature* player) {
     if (!game || !game->world || !player) return false;

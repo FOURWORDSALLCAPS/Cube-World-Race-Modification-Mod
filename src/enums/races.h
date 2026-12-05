@@ -11,3 +11,11 @@ enum class Race : unsigned int {
     UNDEAD = 15,
     VAMPIRE = 97
 };
+
+// Female playable variants use base id + 1.
+inline bool IsDarkRace(unsigned int race) {
+    return race == (unsigned int)Race::UNDEAD
+        || race == (unsigned int)Race::UNDEAD + 1
+        || race == (unsigned int)Race::VAMPIRE
+        || race == (unsigned int)Race::VAMPIRE + 1;
+}
