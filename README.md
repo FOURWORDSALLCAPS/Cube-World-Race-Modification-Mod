@@ -3,7 +3,7 @@
 A mod for Cube World that adds racial traits to characters.
 Each race receives unique bonuses and penalties to their stats.
 
-**Target game:** Cube World Steam **1.0.0-1**. Hardcoded memory addresses (RVAs), instruction patches, and animation ids assume that build. Other versions need those addresses re-checked — see [`docs/RE_FINDINGS.md`](docs/RE_FINDINGS.md).
+**Target game:** Cube World Steam **1.0.0-1**. Hardcoded memory addresses (RVAs), instruction patches, and animation ids assume that build; other versions need those addresses re-checked.
 
 ## Installing
 
@@ -14,14 +14,16 @@ Each race receives unique bonuses and penalties to their stats.
 
 ## Racial Traits
 
+Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). Female playable characters use race id + 1 and get the same traits.
+
 | Race | Bonuses | Penalties |
 |------|---------|-----------|
 | **Human** | +10% Max HP, +20% Stamina Regeneration | — |
 | **Elf (Mage)** | +30% Spell Power, +50% Mana Generation | — |
-| **Elf (Other)** | +30% Mana on Hit | -15% Max HP |
-| **Dwarf** | +30% Armor, +50% Lamp Radius | -20% Attack Speed |
-| **Ork** | +40% Attack Power, +30% Max HP, +30% Size | -30% Stamina Regen, -20% Attack Speed |
-| **Goblin** | +30% Attack Speed, +50% Climbing Speed, -30% Size | -20% Attack Power, -20% Armor |
+| **Elf (Other)** | +50% Mana Generation | -15% Max HP |
+| **Dwarf** | +30% Armor | -20% Attack Speed |
+| **Ork** | +40% Attack Power, +30% Max HP, +50% Size, half climb/roll/dive stamina cost | -30% Stamina Regeneration, -20% Attack Speed |
+| **Goblin** | +30% Attack Speed, -30% Size | -50% Max HP, -20% Attack Power, -20% Armor |
 | **Lizardman** | +100% Swimming Speed, +20% Critical Chance | — |
 | **Undead** | +20% Attack Speed, +20% Attack Power, +20% Critical Chance | -25% Max HP, -25% Armor; cannot sleep / inn time-skip |
 | **Vampire** | 15% lifesteal from physical melee hits | Cannot sleep / inn time-skip |
@@ -29,18 +31,11 @@ Each race receives unique bonuses and penalties to their stats.
 
 ## How It Works
 
-- Bonuses and penalties are applied as percentage multipliers to base stats.
-- Changes take effect immediately upon entering the game with a character.
-- Stats affected: Max HP, Armor, Attack Power, Spell Power, Critical Chance, Attack Speed, Stamina Regeneration, Mana Generation, Size, Swimming Speed, Climbing Speed, Lamp Radius.
-- Elf bonuses depend on class: Mage receives Spell Power and Mana Generation bonuses; other classes receive Mana on Hit but suffer HP penalty.
-- Most stats use the game's calculation callbacks; **swim speed** is applied via a movement hook (skill field is UI-only) — see `docs/RE_FINDINGS.md`.
+- Most combat stats use the game’s calculation callbacks (Max HP, Armor, Attack Power, Spell Power, Critical Chance, Attack Speed / haste, Stamina Regeneration, Mana Generation).
+- **Size** (Ork / Goblin) is applied each tick via appearance scale.
+- **Swim speed** (Lizardman / Frogman) uses a movement hook — the swimming skill field alone does not change physics. Boat movement is not boosted.
+- **Ork** climb / roll / dive stamina costs are halved by patching the game’s stamina float constants.
 - **Undead / Vampire** cannot sleep on beds and cannot open innkeeper dialog (no time skip).
 - **Vampire** heals for 15% of damage dealt by physical melee hits (fists / swords / axes / maces / daggers / great-weapons; not bow / staff / wand / boomerang).
 
-## Dev / agent context
-
-Collaboration is **Mode A** (agent codes; you build/playtest on Windows):
-
-- [`docs/COLLAB_PLAYBOOK.md`](docs/COLLAB_PLAYBOOK.md) — workflow, build, CE/IDA checklists  
-- [`docs/RE_FINDINGS.md`](docs/RE_FINDINGS.md) — Creature offsets, movement RVA, swim/boat lessons (read first on RE tasks)  
-- [`notes/`](notes/) — per-feature session notes
+Not implemented (do not expect these in-game): Mana on Hit, Lamp Radius, Climbing Speed physics.

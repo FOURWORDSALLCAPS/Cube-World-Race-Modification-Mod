@@ -322,27 +322,23 @@ void RaceSystem::UpdateSwimMovementBoost(cube::Game* game, cube::Creature* playe
 }
 
 void RaceSystem::ApplyAppearance(cube::Creature* player) {
-    Race race = (Race)currentRace;
+    const unsigned int race = player->entity_data.race;
 
-    switch (race) {
-        case Race::ORK:
-            if (player->entity_data.appearance.graphics_scale != 1.5f) {
-                player->entity_data.appearance.graphics_scale = 1.5f;
-                player->entity_data.appearance.hitbox_scale = 1.5f;
-                player->entity_data.appearance.physics_scale = 3.3f;
-            }
-            break;
+    if (race == (unsigned int)Race::ORK || race == (unsigned int)Race::ORK + 1) {
+        if (player->entity_data.appearance.graphics_scale != 1.5f) {
+            player->entity_data.appearance.graphics_scale = 1.5f;
+            player->entity_data.appearance.hitbox_scale = 1.5f;
+            player->entity_data.appearance.physics_scale = 3.3f;
+        }
+        return;
+    }
 
-        case Race::GOBLIN:
-            if (player->entity_data.appearance.graphics_scale != 0.7f) {
-                player->entity_data.appearance.graphics_scale = 0.7f;
-                player->entity_data.appearance.hitbox_scale = 0.7f;
-                player->entity_data.appearance.physics_scale = 1.555f;
-            }
-            break;
-
-        default:
-            break;
+    if (race == (unsigned int)Race::GOBLIN || race == (unsigned int)Race::GOBLIN + 1) {
+        if (player->entity_data.appearance.graphics_scale != 0.7f) {
+            player->entity_data.appearance.graphics_scale = 0.7f;
+            player->entity_data.appearance.hitbox_scale = 0.7f;
+            player->entity_data.appearance.physics_scale = 1.555f;
+        }
     }
 }
 
@@ -354,75 +350,123 @@ bool IsPlayer(cube::Creature* creature) {
 
 float RaceSystem::GetHpMult(unsigned int race, unsigned char classType) {
     switch ((Race)race) {
-    case Race::ELF:     return (classType == 3) ? 1.0f : 0.85f;
-    case Race::HUMAN:   return 1.1f;
-    case Race::GOBLIN:  return 0.5f;
-    case Race::LIZARDMAN: return 1.0f;
-    case Race::DWARF:   return 1.0f;
-    case Race::ORK:     return 1.3f;
-    case Race::FROGMAN: return 1.0f;
-    case Race::UNDEAD:  return 0.75f;
-    default:            return 1.0f;
+    case Race::ELF:
+    case (Race)((unsigned int)Race::ELF + 1):
+        return (classType == 3) ? 1.0f : 0.85f;
+    case Race::HUMAN:
+    case (Race)((unsigned int)Race::HUMAN + 1):
+        return 1.1f;
+    case Race::GOBLIN:
+    case (Race)((unsigned int)Race::GOBLIN + 1):
+        return 0.5f;
+    case Race::ORK:
+    case (Race)((unsigned int)Race::ORK + 1):
+        return 1.3f;
+    case Race::UNDEAD:
+    case (Race)((unsigned int)Race::UNDEAD + 1):
+        return 0.75f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetArmorMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::GOBLIN:  return 0.8f;
-    case Race::DWARF:   return 1.3f;
-    case Race::FROGMAN: return 0.85f;
-    case Race::UNDEAD:  return 0.75f;
-    default:            return 1.0f;
+    case Race::GOBLIN:
+    case (Race)((unsigned int)Race::GOBLIN + 1):
+        return 0.8f;
+    case Race::DWARF:
+    case (Race)((unsigned int)Race::DWARF + 1):
+        return 1.3f;
+    case Race::FROGMAN:
+    case (Race)((unsigned int)Race::FROGMAN + 1):
+        return 0.85f;
+    case Race::UNDEAD:
+    case (Race)((unsigned int)Race::UNDEAD + 1):
+        return 0.75f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetAttackPowerMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::GOBLIN:  return 0.8f;
-    case Race::ORK:     return 1.4f;
-    case Race::UNDEAD:  return 1.2f;
-    default:            return 1.0f;
+    case Race::GOBLIN:
+    case (Race)((unsigned int)Race::GOBLIN + 1):
+        return 0.8f;
+    case Race::ORK:
+    case (Race)((unsigned int)Race::ORK + 1):
+        return 1.4f;
+    case Race::UNDEAD:
+    case (Race)((unsigned int)Race::UNDEAD + 1):
+        return 1.2f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetSpellPowerMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::ELF:     return 1.3f;
-    case Race::FROGMAN: return 1.3f;
-    default:            return 1.0f;
+    case Race::ELF:
+    case (Race)((unsigned int)Race::ELF + 1):
+    case Race::FROGMAN:
+    case (Race)((unsigned int)Race::FROGMAN + 1):
+        return 1.3f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetCritMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::LIZARDMAN: return 1.2f;
-    case Race::UNDEAD:    return 1.2f;
-    default:              return 1.0f;
+    case Race::LIZARDMAN:
+    case (Race)((unsigned int)Race::LIZARDMAN + 1):
+    case Race::UNDEAD:
+    case (Race)((unsigned int)Race::UNDEAD + 1):
+        return 1.2f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetHasteMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::GOBLIN:  return 1.3f;
-    case Race::DWARF:   return 0.8f;
-    case Race::ORK:     return 0.8f;
-    case Race::UNDEAD:  return 1.2f;
-    default:            return 1.0f;
+    case Race::GOBLIN:
+    case (Race)((unsigned int)Race::GOBLIN + 1):
+        return 1.3f;
+    case Race::DWARF:
+    case (Race)((unsigned int)Race::DWARF + 1):
+    case Race::ORK:
+    case (Race)((unsigned int)Race::ORK + 1):
+        return 0.8f;
+    case Race::UNDEAD:
+    case (Race)((unsigned int)Race::UNDEAD + 1):
+        return 1.2f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetRegenMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::HUMAN:   return 1.2f;
-    case Race::ORK:     return 0.7f;
-    default:            return 1.0f;
+    case Race::HUMAN:
+    case (Race)((unsigned int)Race::HUMAN + 1):
+        return 1.2f;
+    case Race::ORK:
+    case (Race)((unsigned int)Race::ORK + 1):
+        return 0.7f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetManaGenMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::ELF:     return 1.5f;
-    default:            return 1.0f;
+    case Race::ELF:
+    case (Race)((unsigned int)Race::ELF + 1):
+        return 1.5f;
+    default:
+        return 1.0f;
     }
 }
 
@@ -441,30 +485,38 @@ float RaceSystem::GetSwimSpeedMult(unsigned int race) {
 }
 
 float RaceSystem::GetClimbSpeedMult(unsigned int race) {
-    switch ((Race)race) {
-    case Race::GOBLIN:  return 1.5f;
-    default:            return 1.0f;
-    }
+    // Reserved: climbing skill field is display-only for movement today (no physics hook yet).
+    (void)race;
+    return 1.0f;
 }
 
 float RaceSystem::GetClimbStaminaCostMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::ORK:     return 0.5f;
-    default:            return 1.0f;
+    case Race::ORK:
+    case (Race)((unsigned int)Race::ORK + 1):
+        return 0.5f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetRollStaminaCostMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::ORK:     return 0.5f;
-    default:            return 1.0f;
+    case Race::ORK:
+    case (Race)((unsigned int)Race::ORK + 1):
+        return 0.5f;
+    default:
+        return 1.0f;
     }
 }
 
 float RaceSystem::GetDiveStaminaCostMult(unsigned int race) {
     switch ((Race)race) {
-    case Race::ORK:     return 0.5f;
-    default:            return 1.0f;
+    case Race::ORK:
+    case (Race)((unsigned int)Race::ORK + 1):
+        return 0.5f;
+    default:
+        return 1.0f;
     }
 }
 
@@ -487,10 +539,15 @@ void RaceSystem::OnAttackPowerCalculated(cube::Creature* creature, float* power)
 }
 
 void RaceSystem::OnSpellPowerCalculated(cube::Creature* creature, float* power) {
-    if (IsPlayer(creature)) {
-        if (creature->entity_data.classType == 3 || creature->entity_data.race == 13) {
-            *power *= GetSpellPowerMult(creature->entity_data.race);
-        }
+    if (!IsPlayer(creature)) {
+        return;
+    }
+    const unsigned int race = creature->entity_data.race;
+    const bool elf = race == (unsigned int)Race::ELF || race == (unsigned int)Race::ELF + 1;
+    const bool frogman = race == (unsigned int)Race::FROGMAN || race == (unsigned int)Race::FROGMAN + 1;
+    // Elf spell power is Mage-only; Frogman gets it on any class.
+    if ((elf && creature->entity_data.classType == 3) || frogman) {
+        *power *= GetSpellPowerMult(race);
     }
 }
 
