@@ -21,8 +21,9 @@ void Mod::OnGameTick(cube::Game* game) {
     if (!game) return;
     cube::Creature* player = game->GetPlayer();
     if (!player) return;
-    raceSystem->Update(player);
+    raceSystem->Update(game, player);
 }
+
 
 void Mod::OnCreatureHPCalculated(cube::Creature* creature, float* hp) {
     raceSystem->OnHPCalculated(creature, hp);

@@ -30,4 +30,12 @@ Each race receives unique bonuses and penalties to their stats.
 - Changes take effect immediately upon entering the game with a character.
 - Stats affected: Max HP, Armor, Attack Power, Spell Power, Critical Chance, Attack Speed, Stamina Regeneration, Mana Generation, Size, Swimming Speed, Climbing Speed, Lamp Radius.
 - Elf bonuses depend on class: Mage receives Spell Power and Mana Generation bonuses; other classes receive Mana on Hit but suffer HP penalty.
-- All stat modifications are applied via the game's own calculation callbacks, ensuring compatibility with equipment, potions, and other stat-affecting mechanics.
+- Most stats use the game's calculation callbacks; **swim speed** is applied via a movement hook (skill field is UI-only) — see `docs/RE_FINDINGS.md`.
+
+## Dev / agent context
+
+Collaboration is **Mode A** (agent codes; you build/playtest on Windows):
+
+- [`docs/COLLAB_PLAYBOOK.md`](docs/COLLAB_PLAYBOOK.md) — workflow, build, CE/IDA checklists  
+- [`docs/RE_FINDINGS.md`](docs/RE_FINDINGS.md) — Creature offsets, movement RVA, swim/boat lessons (read first on RE tasks)  
+- [`notes/`](notes/) — per-feature session notes

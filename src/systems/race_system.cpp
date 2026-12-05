@@ -1,12 +1,67 @@
 #include "race_system.h"
 #include "../memory_helper.h"
+#include "../hooks/on_swim_movement.h"
 
-void RaceSystem::Update(cube::Creature* player) {
+cube::Creature* g_swimPlayer = nullptr;
+float g_swimMult = 1.0f;
+
+
+void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     if (player->entity_data.race != currentRace) {
         currentRace = player->entity_data.race;
         ApplyStaminaCostPatch(player);
     }
     ApplyAppearance(player);
+    UpdateSwimMovementBoost(game, player);
+}
+
+
+bool RaceSystem::IsPlayerInWater(cube::Game* game, cube::Creature* player) {
+    if (!game || !game->world || !player) return false;
+
+    const auto& pos = player->entity_data.position;
+    int64_t bx = pydiv(pos.x, cube::DOTS_PER_BLOCK);
+    int64_t by = pydiv(pos.y, cube::DOTS_PER_BLOCK);
+    int64_t bz = pydiv(pos.z, cube::DOTS_PER_BLOCK);
+
+    auto isWaterType = [](cube::Block::Type type) {
+        return type == cube::Block::Water || type == cube::Block::Wet;
+    };
+
+    // entity_data.position is the body center, not feet.
+    // Surface swim / dive: center (or just above) is in water.
+    // Boat: center sits in air above the water; only the cell below is water.
+    cube::Block atCenter = game->world->GetBlockInterpolated(LongVector3(bx, by, bz));
+    if (isWaterType(atCenter.type)) return true;
+
+    cube::Block above = game->world->GetBlockInterpolated(LongVector3(bx, by, bz + 1));
+    return isWaterType(above.type);
+}
+
+bool RaceSystem::IsPlayerOnBoat(cube::Game* game, cube::Creature* player) {
+    if (!player) return false;
+
+    // CE 1.0.0-1: current_animation_state_id is 64 on boat, 0 when swimming / on land.
+    if (player->animation_state.current_animation_state_id == 64) {
+        return true;
+    }
+
+    if ((player->entity_data.binary_toggles & 0x2000) != 0) {
+        return true;
+    }
+
+    return false;
+}
+
+void RaceSystem::UpdateSwimMovementBoost(cube::Game* game, cube::Creature* player) {
+    g_swimPlayer = player;
+
+    float mult = GetSwimSpeedMult(player->entity_data.race);
+    if (mult != 1.0f && IsPlayerInWater(game, player) && !IsPlayerOnBoat(game, player)) {
+        g_swimMult = mult;
+    } else {
+        g_swimMult = 1.0f;
+    }
 }
 
 void RaceSystem::ApplyAppearance(cube::Creature* player) {
@@ -115,10 +170,16 @@ float RaceSystem::GetManaGenMult(unsigned int race) {
 }
 
 float RaceSystem::GetSwimSpeedMult(unsigned int race) {
+    // Female variants use base race id + 1.
     switch ((Race)race) {
-    case Race::LIZARDMAN: return 2.0f;
-    case Race::FROGMAN:   return 2.5f;
-    default:              return 1.0f;
+    case Race::LIZARDMAN:
+    case (Race)((unsigned int)Race::LIZARDMAN + 1):
+        return 2.0f;   // +100% swim speed
+    case Race::FROGMAN:
+    case (Race)((unsigned int)Race::FROGMAN + 1):
+        return 2.5f;   // +150% swim speed
+    default:
+        return 1.0f;
     }
 }
 
@@ -210,6 +271,9 @@ void RaceSystem::Initialize() {
     unsigned char diveBytes[] = { 0xF3, 0x44, 0x0F, 0x10, 0x1D, 0x01, 0x2C, 0x19, 0x00 };
     void* diveAddr = (void*)(base + 0x2DF616);
     MemoryHelper::PatchMemory(diveAddr, diveBytes, sizeof(diveBytes));
+
+    // Movement position delta hook — Cubeworld 1.0.0-1 RVA only.
+    InitializeSwimMovementHook();
 }
 
 void RaceSystem::ApplyStaminaCostPatch(cube::Creature* player) {

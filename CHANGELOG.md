@@ -1,4 +1,8 @@
 # Changelog
 
+## [Unreleased]
+- Lizardman / Frogman swim speed (movement hook `0x2BE3F2`, water blocks, boat gated by `anim_id == 64`)
+- Docs: `docs/RE_FINDINGS.md` (CE/IDA memory bank for future work)
+
 ## [0.0.1] - 2026-05-22
 - Adding mod

@@ -8,7 +8,11 @@ private:
     int currentRace = -1;
 
     void ApplyAppearance(cube::Creature* player);
+    void UpdateSwimMovementBoost(cube::Game* game, cube::Creature* player);
     void ApplyStaminaCostPatch(cube::Creature* player);
+
+    bool IsPlayerInWater(cube::Game* game, cube::Creature* player);
+    bool IsPlayerOnBoat(cube::Game* game, cube::Creature* player);
 
     float GetHpMult(unsigned int race, unsigned char classType);
     float GetArmorMult(unsigned int race);
@@ -25,7 +29,7 @@ private:
     float GetDiveStaminaCostMult(unsigned int race);
 
 public:
-    void Update(cube::Creature* player);
+    void Update(cube::Game* game, cube::Creature* player);
 
     void Initialize();
     void OnHPCalculated(cube::Creature* creature, float* hp);
