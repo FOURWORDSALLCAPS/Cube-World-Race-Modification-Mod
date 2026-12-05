@@ -1,6 +1,6 @@
 #pragma once
 
-// Steam Cube World item.category / weapon id (datamine + CW weapon-stats enums).
+// Item.category == 3 means "weapon". Item.id picks the weapon family below.
 namespace WeaponCategory {
     constexpr char Weapons = 3;
 }
@@ -29,6 +29,7 @@ namespace WeaponId {
     constexpr int Torch = 20;
 }
 
+// Physical close-range weapons used for vampire lifesteal (not bows / magic).
 inline bool IsPhysicalMeleeWeaponId(int id) {
     switch (id) {
     case WeaponId::Sword:

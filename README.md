@@ -3,6 +3,8 @@
 A mod for Cube World that adds racial traits to characters.
 Each race receives unique bonuses and penalties to their stats.
 
+**Target game:** Cube World Steam **1.0.0-1**. Hardcoded memory addresses (RVAs), instruction patches, and animation ids assume that build. Other versions need those addresses re-checked — see [`docs/RE_FINDINGS.md`](docs/RE_FINDINGS.md).
+
 ## Installing
 
 1. Install [Cube World Mod Launcher](https://github.com/ChrisMiuchiz/Cube-World-Mod-Launcher)

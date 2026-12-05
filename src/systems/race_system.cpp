@@ -10,9 +10,11 @@ float g_swimMult = 1.0f;
 namespace {
 constexpr float kVampireLifestealRatio = 0.15f;
 constexpr std::size_t kMaxRecentLifestealKeys = 64;
-// Alpha/cuwo hit types: HIT_NORMAL=0, HIT_BLOCK=1, HIT_MISS=3, HIT_ABSORB=5.
+// Hit type 0 = connected strike. Other values cover block / miss / absorb and should not heal.
 constexpr uint8_t kHitTypeNormal = 0;
 
+// The packet field is typed as int32, but some paths store a float in the same 4 bytes.
+// Prefer a sane float decode; otherwise treat the bits as a plain integer.
 float HitPacketDamage(const cube::ServerUpdates::SU_HitPacket& hit) {
     float asFloat = 0.f;
     std::memcpy(&asFloat, &hit.damage_value, sizeof(asFloat));
@@ -22,8 +24,8 @@ float HitPacketDamage(const cube::ServerUpdates::SU_HitPacket& hit) {
     return static_cast<float>(hit.damage_value);
 }
 
+// Hash attacker/target/damage/position so we can ignore duplicate packets in the queue.
 std::uint64_t MakeHitKey(const cube::ServerUpdates::SU_HitPacket& hit) {
-    // Cheap fingerprint — enough to skip re-processing the same queued packet.
     std::uint64_t h = static_cast<std::uint64_t>(hit.damage_from_guid);
     h ^= static_cast<std::uint64_t>(hit.damage_to_guid) * 0x9E3779B97F4A7C15ULL;
     h ^= static_cast<std::uint64_t>(static_cast<std::uint32_t>(hit.damage_value)) << 1;
@@ -54,8 +56,9 @@ void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     UpdateVampireLifesteal(game, player);
 }
 
-// CE 1.0.0-1: bed/bedroll sleep pose. Boat is 64 — do not collide.
+// Animation id used while lying in a bed / bedroll. (Boat uses 64 — keep them distinct.)
 static constexpr int kSleepAnimationStateId = 56;
+// How close the player must be to an innkeeper NPC before we treat Use as "talk to inn".
 static constexpr int64_t kInnKeeperBlockRangeDots = 4 * (int64_t)cube::DOTS_PER_BLOCK;
 
 bool RaceSystem::IsSleeping(cube::Creature* player) const {
@@ -65,7 +68,7 @@ bool RaceSystem::IsSleeping(cube::Creature* player) const {
 
 bool RaceSystem::IsInteractingWithInnKeeper(cube::Game* game) const {
     if (!game) return false;
-    // gijsgroenewegen/CWSDK Game.h: field_1EA0 = class type of shopkeeper.
+    // field_1EA0 holds the NPC class of the open shop / dialog (innkeeper = 132).
     return game->field_1EA0 == (int)NpcClassType::InnKeeper;
 }
 
@@ -96,7 +99,7 @@ void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* p
         return;
     }
 
-    // Prevent opening: suppress Use while looking at a creature near an innkeeper.
+    // Before the dialog opens: mark Use so OnGetKeyboardState can clear it this frame.
     if (game->looking_at_creature && IsNearInnKeeper(game, player)) {
         blockInnkeeperUseKey = true;
     }
@@ -105,7 +108,7 @@ void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* p
         return;
     }
 
-    // Dialog already open — force close and undo any time skip from payment.
+    // Dialog already open: close it and restore the clock if payment already advanced time.
     player->interactions.push_back(cube::Interaction(cube::Interaction::EndTalk));
     game->field_1EA0 = 0;
     game->field_1E98 = 0;
@@ -119,6 +122,7 @@ void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* p
 void RaceSystem::OnGetKeyboardState(BYTE* diKeys) {
     if (!blockInnkeeperUseKey || !diKeys || !tickGame) return;
 
+    // DirectInput: bit 0x80 means "pressed". Clear it so the game never sees Use.
     auto clearKey = [&](int32_t dik) {
         if (dik >= 0 && dik < 256) {
             diKeys[dik] &= (BYTE)~0x80;
@@ -149,6 +153,7 @@ void RaceSystem::BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player) {
     }
 
     if (IsSleeping(player)) {
+        // Cancel the sleep pose and rewind time to the sample from before lying down.
         player->animation_state.current_animation_state_id = 0;
         player->animation_state.current_animation_state_timer = 0;
         game->world->state.day = lastWorldDay;
@@ -166,7 +171,7 @@ bool RaceSystem::IsPhysicalMeleeLoadout(cube::Creature* player) const {
     const cube::Item& right = player->entity_data.equipment.weapon_right;
     const cube::Item& left = player->entity_data.equipment.weapon_left;
 
-    // Empty hands — vanilla punch / unarmed.
+    // No weapons equipped → fists count as physical melee.
     if (right.category == 0 && left.category == 0) {
         return true;
     }
@@ -175,7 +180,7 @@ bool RaceSystem::IsPhysicalMeleeLoadout(cube::Creature* player) const {
         if (IsPhysicalMeleeWeaponId(right.id)) {
             return true;
         }
-        // Sword-and-board style: shield in main slot, melee in offhand.
+        // Shield in the main hand with a melee weapon off-hand still counts.
         if (right.id == WeaponId::Shield && left.category == WeaponCategory::Weapons) {
             return IsPhysicalMeleeWeaponId(left.id);
         }
@@ -197,7 +202,7 @@ void RaceSystem::UpdateVampireLifesteal(cube::Game* game, cube::Creature* player
         return;
     }
 
-    // Host world owns combat simulation in single-player; client world may mirror packets.
+    // Single-player combat is driven from the host world; the client list is a backup mirror.
     ProcessVampireHitList(player, game->host.world.server_updates.hit_packet_list, &hostHitListCursor);
     if (game->world) {
         ProcessVampireHitList(player, game->world->server_updates.hit_packet_list, &clientHitListCursor);
@@ -211,6 +216,7 @@ void RaceSystem::ProcessVampireHitList(
     if (!player || !cursor) return;
 
     const std::size_t size = hits.size();
+    // List was cleared / rebuilt — start over.
     if (size < *cursor) {
         *cursor = 0;
     }
@@ -257,7 +263,7 @@ void RaceSystem::ProcessVampireHitList(
             continue;
         }
 
-        // Avoid Windows min() macro clash with std::min (minwindef.h).
+        // Never heal past max HP.
         const float maxHp = player->GetMaxHP();
         const float nextHp = player->entity_data.HP + heal;
         player->entity_data.HP = (nextHp < maxHp) ? nextHp : maxHp;
@@ -278,9 +284,9 @@ bool RaceSystem::IsPlayerInWater(cube::Game* game, cube::Creature* player) {
         return type == cube::Block::Water || type == cube::Block::Wet;
     };
 
-    // entity_data.position is the body center, not feet.
-    // Surface swim / dive: center (or just above) is in water.
-    // Boat: center sits in air above the water; only the cell below is water.
+    // Position is the body center, not the feet.
+    // Swimming: the center block (or one above) is water.
+    // On a boat the center is often in air, so we do not use "water below" alone.
     cube::Block atCenter = game->world->GetBlockInterpolated(LongVector3(bx, by, bz));
     if (isWaterType(atCenter.type)) return true;
 
@@ -291,11 +297,12 @@ bool RaceSystem::IsPlayerInWater(cube::Game* game, cube::Creature* player) {
 bool RaceSystem::IsPlayerOnBoat(cube::Game* game, cube::Creature* player) {
     if (!player) return false;
 
-    // CE 1.0.0-1: current_animation_state_id is 64 on boat, 0 when swimming / on land.
+    // Animation 64 is the reliable "on boat" signal (swim / land use 0).
     if (player->animation_state.current_animation_state_id == 64) {
         return true;
     }
 
+    // Secondary flag observed on some boat sessions; anim 64 is still the primary check.
     if ((player->entity_data.binary_toggles & 0x2000) != 0) {
         return true;
     }
@@ -420,14 +427,14 @@ float RaceSystem::GetManaGenMult(unsigned int race) {
 }
 
 float RaceSystem::GetSwimSpeedMult(unsigned int race) {
-    // Female variants use base race id + 1.
+    // Female playable ids are male id + 1 — include both.
     switch ((Race)race) {
     case Race::LIZARDMAN:
     case (Race)((unsigned int)Race::LIZARDMAN + 1):
-        return 2.0f;   // +100% swim speed
+        return 2.0f;
     case Race::FROGMAN:
     case (Race)((unsigned int)Race::FROGMAN + 1):
-        return 2.5f;   // +150% swim speed
+        return 2.5f;
     default:
         return 1.0f;
     }
@@ -514,6 +521,10 @@ void RaceSystem::OnManaGenerationCalculated(cube::Creature* creature, float* man
 void RaceSystem::Initialize() {
     uint64_t base = MemoryHelper::GetCubeBase();
 
+    // These two sites normally hard-code how roll / dive stamina is loaded.
+    // We rewrite the movss instructions so they pull from float constants that
+    // ApplyStaminaCostPatch can overwrite per race (see addresses below).
+    // Bytes are: movss xmm13/xmm11, [rip+disp] — only the displacement differs.
     unsigned char rollBytes[] = { 0xF3, 0x44, 0x0F, 0x10, 0x2D, 0x31, 0x2D, 0x19, 0x00 };
     void* rollAddr = (void*)(base + 0x2DF4CE);
     MemoryHelper::PatchMemory(rollAddr, rollBytes, sizeof(rollBytes));
@@ -522,13 +533,14 @@ void RaceSystem::Initialize() {
     void* diveAddr = (void*)(base + 0x2DF616);
     MemoryHelper::PatchMemory(diveAddr, diveBytes, sizeof(diveBytes));
 
-    // Movement position delta hook — Cubeworld 1.0.0-1 RVA only.
     InitializeSwimMovementHook();
 }
 
 void RaceSystem::ApplyStaminaCostPatch(cube::Creature* player) {
     uint64_t base = MemoryHelper::GetCubeBase();
 
+    // Overwrite the float constants the game reads for climb / roll / dive stamina drain.
+    // Vanilla baselines: climb 0.00025, roll 0.25, dive 0.001 — scaled by race multipliers.
     float* costAddr = (float*)(base + 0x472208);
     float newClimbCost = 0.00025f * GetClimbStaminaCostMult(player->entity_data.race);
     MemoryHelper::PatchMemory(costAddr, newClimbCost);

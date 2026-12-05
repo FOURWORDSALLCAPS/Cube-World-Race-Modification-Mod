@@ -13,16 +13,19 @@ class RaceSystem {
 private:
     int currentRace = -1;
 
-    // World clock sample — restored when sleep anim fires or inn dialog is forced closed.
+    // Last known day/time. If a dark-race character starts sleeping or pays an innkeeper,
+    // we snap the clock back to this sample so the night/day skip never sticks.
     bool hasTimeSample = false;
     int lastWorldDay = 0;
     float lastWorldTimeMs = 0.f;
 
     cube::Game* tickGame = nullptr;
     cube::Creature* tickPlayer = nullptr;
+    // Set when we want to swallow the Use key near an innkeeper this frame.
     bool blockInnkeeperUseKey = false;
 
-    // Vampire lifesteal: cursor into host hit list + short dedupe window.
+    // How far we have already read into each hit list, plus recent packet fingerprints
+    // so the same hit is not healed twice if it sits in the queue for multiple frames.
     std::size_t hostHitListCursor = 0;
     std::size_t clientHitListCursor = 0;
     std::deque<std::uint64_t> recentLifestealKeys;

@@ -1,7 +1,7 @@
 #pragma once
 
-// From gijsgroenewegen/CWSDK Creature::ClassType (NPC vendors / masters).
-// Player classes remain 1–4; these share entity_data.classType on NPCs.
+// Values stored in Creature.entity_data.classType for NPCs.
+// Player classes stay in 1–4; these share the same field on townsfolk / masters.
 enum class NpcClassType : unsigned char {
     ItemVendor = 128,
     WeaponVendor = 129,

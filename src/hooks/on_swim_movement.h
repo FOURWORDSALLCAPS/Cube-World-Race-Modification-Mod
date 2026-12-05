@@ -2,34 +2,38 @@
 #include "cwsdk.h"
 #include "../hooks.h"
 
-// Set each tick by RaceSystem: local player + swim mult when in water (1.0 otherwise).
+// Filled every frame by RaceSystem while the local player is swimming with a race bonus.
+// g_swimMult == 1.0 means "do not change movement".
 extern cube::Creature* g_swimPlayer;
 extern float g_swimMult;
 
+// Scale one axis of the position delta the game just computed.
+// delta is fixed-point (world units * 65536). axis: 0 = X, 1 = Y, 2 = Z.
 extern "C" int64_t ScaleSwimMovementDelta(cube::Creature* creature, int64_t delta, int64_t axis) {
     if (!creature || creature != g_swimPlayer || g_swimMult == 1.0f) {
         return delta;
     }
-    // Do not boost Z — amplifies water-surface / collision corrections and causes jitter.
+    // Vertical boost fights water-surface collision and makes the camera jitter.
     if (axis == 2) {
         return delta;
     }
-    // Boat / knockback steps are much larger than swim; never amplify those.
-    constexpr int64_t kMaxBoostableAbsDelta = 28000; // ~0.43 block
+    // Very large steps are boat / knockback, not swim stride — leave them alone.
+    constexpr int64_t kMaxBoostableAbsDelta = 28000; // about 0.43 block
     if (delta > kMaxBoostableAbsDelta || delta < -kMaxBoostableAbsDelta) {
         return delta;
     }
     return (int64_t)((double)delta * (double)g_swimMult);
 }
 
-// 1.0.0-1 only: hooks add [r13+rcx*8+10h], rax at RVA 0x2BE3F2 (14-byte far jmp).
 GETTER_VAR(void*, ASMOnSwimMovement_jmpback);
 GETTER_VAR(void*, ASMOnSwimMovement_collision);
 
+// Replaces the game's "add delta to creature position" instruction.
+// At the hook site the game had: r13 = Creature*, rcx = axis, rax = delta.
 __attribute__((naked)) void ASMOnSwimMovement() {
     asm(".intel_syntax \n"
-        // PUSH_ALL: rax..r15 (15 regs).
-        // Saved rax (delta) [rsp+0x70], rcx (axis) [rsp+0x60], r13 [rsp+0x10].
+        // After PUSH_ALL, saved regs sit on the stack:
+        //   [rsp+0x70] = rax (delta), [rsp+0x60] = rcx (axis), [rsp+0x10] = r13 (creature)
         PUSH_ALL
         "mov rdx, [rsp+0x70] \n"
         "mov r8, [rsp+0x60] \n"
@@ -39,6 +43,7 @@ __attribute__((naked)) void ASMOnSwimMovement() {
         RESTORE_STACK
         "mov [rsp+0x70], rax \n"
         POP_ALL
+        // Original work: position[axis] += scaled_delta, then collision check.
         "add qword ptr [r13+rcx*8+0x10], rax \n"
         "mov rcx, r13 \n"
         PREPARE_STACK
@@ -51,7 +56,7 @@ __attribute__((naked)) void ASMOnSwimMovement() {
 }
 
 inline void InitializeSwimMovementHook() {
-    // Overwrites add + mov rcx,r13 + call collision; resumes at test al,al.
+    // Patch the add/mov/call sequence; return path lands on the following `test al, al`.
     WriteFarJMP(CWOffset(0x2BE3F2), (void*)&ASMOnSwimMovement);
     ASMOnSwimMovement_jmpback = CWOffset(0x2BE3FF);
     ASMOnSwimMovement_collision = CWOffset(0x5F0D0);

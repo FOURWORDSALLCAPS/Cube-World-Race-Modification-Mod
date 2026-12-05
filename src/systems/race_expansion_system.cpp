@@ -8,6 +8,7 @@ RaceExpansionSystem* g_RaceExpansionSystem = nullptr;
 
 RaceExpansionSystem::RaceExpansionSystem() {
     g_RaceExpansionSystem = this;
+    // Menu slot 8 is the extra race button after the seven vanilla slots.
     AddCustomRace(8, (int)Race::VAMPIRE, false, "Vampire");
 }
 
@@ -56,9 +57,12 @@ const char* RaceExpansionSystem::GetRaceName(int raceID) {
 void RaceExpansionSystem::Initialize() {
     if (hookInstalled) return;
 
+    // Character-creation UI clamps the race carousel. Patch the immediate operands
+    // from 7 → 8 so the extra Vampire slot is selectable (two related compare sites).
     WriteByte(CWOffset(0x272648 + 0x02), 8);
     WriteByte(CWOffset(0x2725F1 + 0x01), 8);
 
+    // When a new character is spawned from the menu, route race id through our mapper.
     WriteFarJMP(CWOffset(0x53FDB), (void*)&ASMOnGenerateCreature);
     ASMOnGenerateCreature_jmpback = CWOffset(0x54057);
 
