@@ -1,9 +1,38 @@
 #include "race_system.h"
 #include "../memory_helper.h"
 #include "../hooks/on_swim_movement.h"
+#include <cmath>
+#include <cstring>
+
 cube::Creature* g_swimPlayer = nullptr;
 float g_swimMult = 1.0f;
 
+namespace {
+constexpr float kVampireLifestealRatio = 0.15f;
+constexpr std::size_t kMaxRecentLifestealKeys = 64;
+// Alpha/cuwo hit types: HIT_NORMAL=0, HIT_BLOCK=1, HIT_MISS=3, HIT_ABSORB=5.
+constexpr uint8_t kHitTypeNormal = 0;
+
+float HitPacketDamage(const cube::ServerUpdates::SU_HitPacket& hit) {
+    float asFloat = 0.f;
+    std::memcpy(&asFloat, &hit.damage_value, sizeof(asFloat));
+    if (std::isfinite(asFloat) && std::fabs(asFloat) >= 0.01f && std::fabs(asFloat) < 1.0e6f) {
+        return asFloat;
+    }
+    return static_cast<float>(hit.damage_value);
+}
+
+std::uint64_t MakeHitKey(const cube::ServerUpdates::SU_HitPacket& hit) {
+    // Cheap fingerprint — enough to skip re-processing the same queued packet.
+    std::uint64_t h = static_cast<std::uint64_t>(hit.damage_from_guid);
+    h ^= static_cast<std::uint64_t>(hit.damage_to_guid) * 0x9E3779B97F4A7C15ULL;
+    h ^= static_cast<std::uint64_t>(static_cast<std::uint32_t>(hit.damage_value)) << 1;
+    h ^= static_cast<std::uint64_t>(hit.some_pos.x) * 0xC2B2AE3D27D4EB4FULL;
+    h ^= static_cast<std::uint64_t>(hit.some_pos.y) << 7;
+    h ^= static_cast<std::uint64_t>(hit.some_pos.z) << 13;
+    return h;
+}
+} // namespace
 
 void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     tickGame = game;
@@ -14,11 +43,15 @@ void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
         currentRace = player->entity_data.race;
         ApplyStaminaCostPatch(player);
         hasTimeSample = false;
+        hostHitListCursor = 0;
+        clientHitListCursor = 0;
+        recentLifestealKeys.clear();
     }
     ApplyAppearance(player);
     UpdateSwimMovementBoost(game, player);
     BlockTimeSkipIfDark(game, player);
     ForbidInnKeeperDialogIfDark(game, player);
+    UpdateVampireLifesteal(game, player);
 }
 
 // CE 1.0.0-1: bed/bedroll sleep pose. Boat is 64 — do not collide.
@@ -125,6 +158,112 @@ void RaceSystem::BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player) {
 
     lastWorldDay = day;
     lastWorldTimeMs = timeMs;
+}
+
+bool RaceSystem::IsPhysicalMeleeLoadout(cube::Creature* player) const {
+    if (!player) return false;
+
+    const cube::Item& right = player->entity_data.equipment.weapon_right;
+    const cube::Item& left = player->entity_data.equipment.weapon_left;
+
+    // Empty hands — vanilla punch / unarmed.
+    if (right.category == 0 && left.category == 0) {
+        return true;
+    }
+
+    if (right.category == WeaponCategory::Weapons) {
+        if (IsPhysicalMeleeWeaponId(right.id)) {
+            return true;
+        }
+        // Sword-and-board style: shield in main slot, melee in offhand.
+        if (right.id == WeaponId::Shield && left.category == WeaponCategory::Weapons) {
+            return IsPhysicalMeleeWeaponId(left.id);
+        }
+        return false;
+    }
+
+    if (left.category == WeaponCategory::Weapons) {
+        return IsPhysicalMeleeWeaponId(left.id);
+    }
+
+    return false;
+}
+
+void RaceSystem::UpdateVampireLifesteal(cube::Game* game, cube::Creature* player) {
+    if (!game || !player || !IsVampire(player->entity_data.race)) {
+        return;
+    }
+    if (!IsPhysicalMeleeLoadout(player)) {
+        return;
+    }
+
+    // Host world owns combat simulation in single-player; client world may mirror packets.
+    ProcessVampireHitList(player, game->host.world.server_updates.hit_packet_list, &hostHitListCursor);
+    if (game->world) {
+        ProcessVampireHitList(player, game->world->server_updates.hit_packet_list, &clientHitListCursor);
+    }
+}
+
+void RaceSystem::ProcessVampireHitList(
+    cube::Creature* player,
+    std::list<cube::ServerUpdates::SU_HitPacket>& hits,
+    std::size_t* cursor) {
+    if (!player || !cursor) return;
+
+    const std::size_t size = hits.size();
+    if (size < *cursor) {
+        *cursor = 0;
+    }
+
+    std::size_t index = 0;
+    for (const cube::ServerUpdates::SU_HitPacket& hit : hits) {
+        if (index++ < *cursor) {
+            continue;
+        }
+
+        if (hit.damage_from_guid != player->id) {
+            continue;
+        }
+        if (hit.damage_to_guid == 0 || hit.damage_to_guid == player->id) {
+            continue;
+        }
+        if (hit.some_hit_type_byte != kHitTypeNormal) {
+            continue;
+        }
+
+        const float damage = HitPacketDamage(hit);
+        if (!(damage > 0.f)) {
+            continue;
+        }
+
+        const std::uint64_t key = MakeHitKey(hit);
+        bool seen = false;
+        for (std::uint64_t recent : recentLifestealKeys) {
+            if (recent == key) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) {
+            continue;
+        }
+        recentLifestealKeys.push_back(key);
+        while (recentLifestealKeys.size() > kMaxRecentLifestealKeys) {
+            recentLifestealKeys.pop_front();
+        }
+
+        const float heal = damage * kVampireLifestealRatio;
+        if (heal <= 0.f) {
+            continue;
+        }
+
+        // Avoid Windows min() macro clash with std::min (minwindef.h).
+        const float maxHp = player->GetMaxHP();
+        const float nextHp = player->entity_data.HP + heal;
+        player->entity_data.HP = (nextHp < maxHp) ? nextHp : maxHp;
+    }
+
+    *cursor = size;
 }
 
 bool RaceSystem::IsPlayerInWater(cube::Game* game, cube::Creature* player) {

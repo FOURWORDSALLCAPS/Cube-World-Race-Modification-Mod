@@ -3,6 +3,11 @@
 #include "../enums/races.h"
 #include "../enums/classes.h"
 #include "../enums/npc_class_types.h"
+#include "../enums/weapon_types.h"
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <list>
 
 class RaceSystem {
 private:
@@ -17,15 +22,25 @@ private:
     cube::Creature* tickPlayer = nullptr;
     bool blockInnkeeperUseKey = false;
 
+    // Vampire lifesteal: cursor into host hit list + short dedupe window.
+    std::size_t hostHitListCursor = 0;
+    std::size_t clientHitListCursor = 0;
+    std::deque<std::uint64_t> recentLifestealKeys;
+
     void ApplyAppearance(cube::Creature* player);
     void UpdateSwimMovementBoost(cube::Game* game, cube::Creature* player);
     void ApplyStaminaCostPatch(cube::Creature* player);
     void BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player);
     void ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player);
+    void UpdateVampireLifesteal(cube::Game* game, cube::Creature* player);
+    void ProcessVampireHitList(
+        cube::Creature* player,
+        std::list<cube::ServerUpdates::SU_HitPacket>& hits,
+        std::size_t* cursor);
+    bool IsPhysicalMeleeLoadout(cube::Creature* player) const;
     bool IsSleeping(cube::Creature* player) const;
     bool IsInteractingWithInnKeeper(cube::Game* game) const;
     bool IsNearInnKeeper(cube::Game* game, cube::Creature* player) const;
-
 
     bool IsPlayerInWater(cube::Game* game, cube::Creature* player);
     bool IsPlayerOnBoat(cube::Game* game, cube::Creature* player);

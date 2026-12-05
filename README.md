@@ -22,7 +22,7 @@ Each race receives unique bonuses and penalties to their stats.
 | **Goblin** | +30% Attack Speed, +50% Climbing Speed, -30% Size | -20% Attack Power, -20% Armor |
 | **Lizardman** | +100% Swimming Speed, +20% Critical Chance | — |
 | **Undead** | +20% Attack Speed, +20% Attack Power, +20% Critical Chance | -25% Max HP, -25% Armor; cannot sleep / inn time-skip |
-| **Vampire** | (custom race) | Cannot sleep / inn time-skip |
+| **Vampire** | 15% lifesteal from physical melee hits | Cannot sleep / inn time-skip |
 | **Frogman** | +150% Swimming Speed, +30% Spell Power | -15% Armor |
 
 ## How It Works
@@ -33,6 +33,7 @@ Each race receives unique bonuses and penalties to their stats.
 - Elf bonuses depend on class: Mage receives Spell Power and Mana Generation bonuses; other classes receive Mana on Hit but suffer HP penalty.
 - Most stats use the game's calculation callbacks; **swim speed** is applied via a movement hook (skill field is UI-only) — see `docs/RE_FINDINGS.md`.
 - **Undead / Vampire** cannot sleep on beds and cannot open innkeeper dialog (no time skip).
+- **Vampire** heals for 15% of damage dealt by physical melee hits (fists / swords / axes / maces / daggers / great-weapons; not bow / staff / wand / boomerang).
 
 ## Dev / agent context
 

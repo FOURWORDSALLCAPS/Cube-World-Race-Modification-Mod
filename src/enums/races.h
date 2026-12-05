@@ -19,3 +19,8 @@ inline bool IsDarkRace(unsigned int race) {
         || race == (unsigned int)Race::VAMPIRE
         || race == (unsigned int)Race::VAMPIRE + 1;
 }
+
+inline bool IsVampire(unsigned int race) {
+    return race == (unsigned int)Race::VAMPIRE
+        || race == (unsigned int)Race::VAMPIRE + 1;
+}
