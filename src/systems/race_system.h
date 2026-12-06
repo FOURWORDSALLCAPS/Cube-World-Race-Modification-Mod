@@ -23,6 +23,10 @@ private:
     cube::Creature* tickPlayer = nullptr;
     // Set when we want to swallow the Use key near an innkeeper this frame.
     bool blockInnkeeperUseKey = false;
+    // Rising-edge guard so the refuse chat line is not spammed while Use is held.
+    bool prevInnkeeperUsePressed = false;
+    // True while we are forcing EndTalk on an already-open inn dialog (one refuse line).
+    bool innkeeperDialogRefusePrinted = false;
 
     // How far we have already read into each hit list, plus recent packet fingerprints
     // so the same hit is not applied twice if it sits in the queue for multiple frames.
@@ -40,6 +44,7 @@ private:
     void ApplyStaminaCostPatch(cube::Creature* player);
     void BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player);
     void ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player);
+    void PrintInnKeeperRefuseMessage(cube::Game* game);
     void UpdateVampireLifesteal(cube::Game* game, cube::Creature* player);
     void UpdateElfManaOnHit(cube::Game* game, cube::Creature* player);
     void ProcessOnHitResourceList(

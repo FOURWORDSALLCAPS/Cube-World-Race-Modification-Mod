@@ -35,7 +35,7 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 - **Size** (Ork / Goblin) is applied each tick via appearance scale.
 - **Swim speed** (Lizardman / Frogman) uses a movement hook — the swimming skill field alone does not change physics. Boat movement is not boosted.
 - **Ork** climb / roll / dive stamina costs are halved by patching the game’s stamina float constants.
-- **Undead / Vampire** cannot sleep on beds and cannot open innkeeper dialog (no time skip).
+- **Undead / Vampire** cannot sleep on beds and cannot open innkeeper dialog (no time skip); innkeeper replies with a refuse chat line.
 - **Vampire** heals for 15% of damage dealt by physical melee hits (fists / swords / axes / maces / daggers / great-weapons; not bow / staff / wand / boomerang).
 - **Elf (non-Mage)** restores mana for 1.5% of damage dealt by the same physical melee hits (replaces Mana Generation; Mage keeps Spell Power + Mana Gen instead).
 

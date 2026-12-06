@@ -98,6 +98,12 @@ bool RaceSystem::IsNearInnKeeper(cube::Game* game, cube::Creature* player) const
     return false;
 }
 
+void RaceSystem::PrintInnKeeperRefuseMessage(cube::Game* game) {
+    if (!game || !game->gui.chat_widget) return;
+    // Chat refuse when a dark race tries to use an inn.
+    game->PrintMessage(L"You are not of this world, traveler. Go away.", 200, 80, 80);
+}
+
 void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player) {
     if (!game || !player || !IsDarkRace(player->entity_data.race)) {
         return;
@@ -109,10 +115,15 @@ void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* p
     }
 
     if (!IsInteractingWithInnKeeper(game)) {
+        innkeeperDialogRefusePrinted = false;
         return;
     }
 
-    // Dialog already open: close it and restore the clock if payment already advanced time.
+    // Dialog already open: close it, refuse once in chat, restore the clock if payment already advanced time.
+    if (!innkeeperDialogRefusePrinted) {
+        PrintInnKeeperRefuseMessage(game);
+        innkeeperDialogRefusePrinted = true;
+    }
     player->interactions.push_back(cube::Interaction(cube::Interaction::EndTalk));
     game->field_1EA0 = 0;
     game->field_1E98 = 0;
@@ -124,9 +135,25 @@ void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* p
 }
 
 void RaceSystem::OnGetKeyboardState(BYTE* diKeys) {
-    if (!blockInnkeeperUseKey || !diKeys || !tickGame) return;
+    if (!blockInnkeeperUseKey || !diKeys || !tickGame) {
+        prevInnkeeperUsePressed = false;
+        return;
+    }
 
-    // DirectInput: bit 0x80 means "pressed". Clear it so the game never sees Use.
+    // DirectInput: bit 0x80 means "pressed".
+    auto isPressed = [&](int32_t dik) {
+        return dik >= 0 && dik < 256 && (diKeys[dik] & 0x80) != 0;
+    };
+    const bool usePressed =
+        isPressed(tickGame->controls.button_use) || isPressed(tickGame->controls.button_use_2);
+
+    // Rising edge only — holding Use must not flood the chat.
+    if (usePressed && !prevInnkeeperUsePressed) {
+        PrintInnKeeperRefuseMessage(tickGame);
+    }
+    prevInnkeeperUsePressed = usePressed;
+
+    // Clear Use so the game never opens the inn dialog.
     auto clearKey = [&](int32_t dik) {
         if (dik >= 0 && dik < 256) {
             diKeys[dik] &= (BYTE)~0x80;
