@@ -25,10 +25,15 @@ private:
     bool blockInnkeeperUseKey = false;
 
     // How far we have already read into each hit list, plus recent packet fingerprints
-    // so the same hit is not healed twice if it sits in the queue for multiple frames.
+    // so the same hit is not applied twice if it sits in the queue for multiple frames.
     std::size_t hostHitListCursor = 0;
     std::size_t clientHitListCursor = 0;
-    std::deque<std::uint64_t> recentLifestealKeys;
+    std::deque<std::uint64_t> recentHitKeys;
+
+    enum class OnHitResource {
+        Health,
+        Mana,
+    };
 
     void ApplyAppearance(cube::Creature* player);
     void UpdateSwimMovementBoost(cube::Game* game, cube::Creature* player);
@@ -36,10 +41,13 @@ private:
     void BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player);
     void ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player);
     void UpdateVampireLifesteal(cube::Game* game, cube::Creature* player);
-    void ProcessVampireHitList(
+    void UpdateElfManaOnHit(cube::Game* game, cube::Creature* player);
+    void ProcessOnHitResourceList(
         cube::Creature* player,
         std::list<cube::ServerUpdates::SU_HitPacket>& hits,
-        std::size_t* cursor);
+        std::size_t* cursor,
+        OnHitResource resource,
+        float ratio);
     bool IsPhysicalMeleeLoadout(cube::Creature* player) const;
     bool IsSleeping(cube::Creature* player) const;
     bool IsInteractingWithInnKeeper(cube::Game* game) const;
@@ -55,7 +63,7 @@ private:
     float GetCritMult(unsigned int race);
     float GetHasteMult(unsigned int race);
     float GetRegenMult(unsigned int race);
-    float GetManaGenMult(unsigned int race);
+    float GetManaGenMult(unsigned int race, unsigned char classType);
     float GetSwimSpeedMult(unsigned int race);
     float GetClimbSpeedMult(unsigned int race);
     float GetClimbStaminaCostMult(unsigned int race);

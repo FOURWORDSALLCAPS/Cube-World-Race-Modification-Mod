@@ -9,8 +9,11 @@ float g_swimMult = 1.0f;
 
 namespace {
 constexpr float kVampireLifestealRatio = 0.15f;
-constexpr std::size_t kMaxRecentLifestealKeys = 64;
-// Hit type 0 = connected strike. Other values cover block / miss / absorb and should not heal.
+constexpr float kElfManaOnHitRatio = 0.015f;
+constexpr std::size_t kMaxRecentHitKeys = 64;
+// Absolute MP ceiling until a real max-MP getter/field is confirmed.
+constexpr float kMpAbsCeil = 1.0e5f;
+// Hit type 0 = connected strike. Other values cover block / miss / absorb and should not restore.
 constexpr uint8_t kHitTypeNormal = 0;
 
 // The packet field is typed as int32, but some paths store a float in the same 4 bytes.
@@ -47,13 +50,14 @@ void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
         hasTimeSample = false;
         hostHitListCursor = 0;
         clientHitListCursor = 0;
-        recentLifestealKeys.clear();
+        recentHitKeys.clear();
     }
     ApplyAppearance(player);
     UpdateSwimMovementBoost(game, player);
     BlockTimeSkipIfDark(game, player);
     ForbidInnKeeperDialogIfDark(game, player);
     UpdateVampireLifesteal(game, player);
+    UpdateElfManaOnHit(game, player);
 }
 
 // Animation id used while lying in a bed / bedroll. (Boat uses 64 — keep them distinct.)
@@ -203,16 +207,56 @@ void RaceSystem::UpdateVampireLifesteal(cube::Game* game, cube::Creature* player
     }
 
     // Single-player combat is driven from the host world; the client list is a backup mirror.
-    ProcessVampireHitList(player, game->host.world.server_updates.hit_packet_list, &hostHitListCursor);
+    ProcessOnHitResourceList(
+        player,
+        game->host.world.server_updates.hit_packet_list,
+        &hostHitListCursor,
+        OnHitResource::Health,
+        kVampireLifestealRatio);
     if (game->world) {
-        ProcessVampireHitList(player, game->world->server_updates.hit_packet_list, &clientHitListCursor);
+        ProcessOnHitResourceList(
+            player,
+            game->world->server_updates.hit_packet_list,
+            &clientHitListCursor,
+            OnHitResource::Health,
+            kVampireLifestealRatio);
     }
 }
 
-void RaceSystem::ProcessVampireHitList(
+void RaceSystem::UpdateElfManaOnHit(cube::Game* game, cube::Creature* player) {
+    if (!game || !player || !IsElf(player->entity_data.race)) {
+        return;
+    }
+    // Mage keeps Spell Power + Mana Gen instead of mana-on-hit.
+    if (player->entity_data.classType == (unsigned char)Class::MAGE) {
+        return;
+    }
+    if (!IsPhysicalMeleeLoadout(player)) {
+        return;
+    }
+
+    ProcessOnHitResourceList(
+        player,
+        game->host.world.server_updates.hit_packet_list,
+        &hostHitListCursor,
+        OnHitResource::Mana,
+        kElfManaOnHitRatio);
+    if (game->world) {
+        ProcessOnHitResourceList(
+            player,
+            game->world->server_updates.hit_packet_list,
+            &clientHitListCursor,
+            OnHitResource::Mana,
+            kElfManaOnHitRatio);
+    }
+}
+
+void RaceSystem::ProcessOnHitResourceList(
     cube::Creature* player,
     std::list<cube::ServerUpdates::SU_HitPacket>& hits,
-    std::size_t* cursor) {
+    std::size_t* cursor,
+    OnHitResource resource,
+    float ratio) {
     if (!player || !cursor) return;
 
     const std::size_t size = hits.size();
@@ -244,7 +288,7 @@ void RaceSystem::ProcessVampireHitList(
 
         const std::uint64_t key = MakeHitKey(hit);
         bool seen = false;
-        for (std::uint64_t recent : recentLifestealKeys) {
+        for (std::uint64_t recent : recentHitKeys) {
             if (recent == key) {
                 seen = true;
                 break;
@@ -253,20 +297,31 @@ void RaceSystem::ProcessVampireHitList(
         if (seen) {
             continue;
         }
-        recentLifestealKeys.push_back(key);
-        while (recentLifestealKeys.size() > kMaxRecentLifestealKeys) {
-            recentLifestealKeys.pop_front();
+        recentHitKeys.push_back(key);
+        while (recentHitKeys.size() > kMaxRecentHitKeys) {
+            recentHitKeys.pop_front();
         }
 
-        const float heal = damage * kVampireLifestealRatio;
-        if (heal <= 0.f) {
+        const float amount = damage * ratio;
+        if (amount <= 0.f) {
             continue;
         }
 
-        // Never heal past max HP.
-        const float maxHp = player->GetMaxHP();
-        const float nextHp = player->entity_data.HP + heal;
-        player->entity_data.HP = (nextHp < maxHp) ? nextHp : maxHp;
+        if (resource == OnHitResource::Health) {
+            // Never heal past max HP.
+            const float maxHp = player->GetMaxHP();
+            const float nextHp = player->entity_data.HP + amount;
+            player->entity_data.HP = (nextHp < maxHp) ? nextHp : maxHp;
+            continue;
+        }
+
+        // No max-MP getter in the SDK yet; soft-cap until a real ceiling is confirmed.
+        // Do not use float_184 as max MP — older layouts map that slot to block power.
+        const float nextMp = player->entity_data.MP + amount;
+        if (!std::isfinite(nextMp) || nextMp < 0.f) {
+            continue;
+        }
+        player->entity_data.MP = (nextMp < kMpAbsCeil) ? nextMp : kMpAbsCeil;
     }
 
     *cursor = size;
@@ -460,11 +515,12 @@ float RaceSystem::GetRegenMult(unsigned int race) {
     }
 }
 
-float RaceSystem::GetManaGenMult(unsigned int race) {
+float RaceSystem::GetManaGenMult(unsigned int race, unsigned char classType) {
     switch ((Race)race) {
     case Race::ELF:
     case (Race)((unsigned int)Race::ELF + 1):
-        return 1.5f;
+        // Non-Mage Elves get mana-on-hit instead of passive Mana Gen.
+        return (classType == (unsigned char)Class::MAGE) ? 1.5f : 1.0f;
     default:
         return 1.0f;
     }
@@ -571,7 +627,7 @@ void RaceSystem::OnRegenerationCalculated(cube::Creature* creature, float* regen
 
 void RaceSystem::OnManaGenerationCalculated(cube::Creature* creature, float* manaGen) {
     if (IsPlayer(creature)) {
-        *manaGen *= GetManaGenMult(creature->entity_data.race);
+        *manaGen *= GetManaGenMult(creature->entity_data.race, creature->entity_data.classType);
     }
 }
 
