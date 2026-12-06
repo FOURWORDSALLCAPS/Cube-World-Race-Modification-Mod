@@ -21,7 +21,7 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 | **Human** | +10% Max HP, +20% Stamina Regeneration | — |
 | **Elf (Mage)** | +30% Spell Power, +50% Mana Generation | — |
 | **Elf (Other)** | 1.5% mana restore from physical melee hits | -15% Max HP |
-| **Dwarf** | +30% Armor | -20% Attack Speed |
+| **Dwarf** | +30% Armor, +50% Lamp diameter | -20% Attack Speed |
 | **Ork** | +40% Attack Power, +30% Max HP, +50% Size, half climb/roll/dive stamina cost | -30% Stamina Regeneration, -20% Attack Speed |
 | **Goblin** | +30% Attack Speed, -30% Size | -50% Max HP, -20% Attack Power, -20% Armor |
 | **Lizardman** | +100% Swimming Speed, +20% Critical Chance | — |
@@ -38,5 +38,6 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 - **Undead / Vampire** cannot sleep on beds and cannot open innkeeper dialog (no time skip); innkeeper replies with a refuse chat line.
 - **Vampire** heals for 15% of damage dealt by physical melee hits (fists / swords / axes / maces / daggers / great-weapons; not bow / staff / wand / boomerang).
 - **Elf (non-Mage)** restores mana for 1.5% of damage dealt by the same physical melee hits (replaces Mana Generation; Mage keeps Spell Power + Mana Gen instead).
+- **Dwarf** lamp diameter is ×1.5 via hook on the diameter formula (`sub` at RVA `0x5F6E0`); result is stored at Creature `+0x198` each tick (UI radius = diameter/2).
 
-Not implemented (do not expect these in-game): Lamp Radius, Climbing Speed physics.
+Not implemented (do not expect these in-game): Climbing Speed physics.

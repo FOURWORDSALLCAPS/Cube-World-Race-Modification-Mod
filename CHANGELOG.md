@@ -5,6 +5,7 @@
 - Undead / Vampire: block bed sleep (`anim_id == 56`); forbid innkeeper dialog (`InnKeeper=132`, Use block + `EndTalk`) with refuse chat line
 - Vampire: 15% lifesteal from physical melee hits via `server_updates.hit_packet_list`
 - Elf (non-Mage): 1.5% mana-on-hit from physical melee (same hit list); Mana Gen +50% is Mage-only
+- Dwarf: lamp diameter ×1.5 (hook RVA `0x5F6E0` → Creature `+0x198`; skill `+0xB74` alone is UI input only)
 
 ## [0.0.1] - 2026-05-22
 - Adding mod

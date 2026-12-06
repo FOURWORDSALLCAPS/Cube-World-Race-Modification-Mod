@@ -34,6 +34,7 @@ private:
     std::size_t clientHitListCursor = 0;
     std::deque<std::uint64_t> recentHitKeys;
 
+
     enum class OnHitResource {
         Health,
         Mana,

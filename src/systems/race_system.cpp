@@ -1,6 +1,7 @@
 #include "race_system.h"
 #include "../memory_helper.h"
 #include "../hooks/on_swim_movement.h"
+#include "../hooks/on_lamp_diameter.h"
 #include <cmath>
 #include <cstring>
 
@@ -674,6 +675,7 @@ void RaceSystem::Initialize() {
     MemoryHelper::PatchMemory(diveAddr, diveBytes, sizeof(diveBytes));
 
     InitializeSwimMovementHook();
+    InitializeLampDiameterHook();
 }
 
 void RaceSystem::ApplyStaminaCostPatch(cube::Creature* player) {

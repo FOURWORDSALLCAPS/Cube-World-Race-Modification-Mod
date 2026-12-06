@@ -29,3 +29,8 @@ inline bool IsElf(unsigned int race) {
     return race == (unsigned int)Race::ELF
         || race == (unsigned int)Race::ELF + 1;
 }
+
+inline bool IsDwarf(unsigned int race) {
+    return race == (unsigned int)Race::DWARF
+        || race == (unsigned int)Race::DWARF + 1;
+}
