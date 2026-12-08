@@ -20,7 +20,12 @@ Mod::~Mod() {
 void Mod::OnGameTick(cube::Game* game) {
     if (!game) return;
     cube::Creature* player = game->GetPlayer();
-    if (!player) return;
+    if (!player) {
+        if (raceSystem) {
+            raceSystem->OnNoLocalPlayer(game);
+        }
+        return;
+    }
     raceSystem->Update(game, player);
 }
 

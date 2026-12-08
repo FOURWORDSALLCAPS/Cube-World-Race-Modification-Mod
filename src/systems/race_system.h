@@ -21,6 +21,13 @@ private:
 
     cube::Game* tickGame = nullptr;
     cube::Creature* tickPlayer = nullptr;
+    // Local creature identity for detecting character swaps without relying on id alone
+    // (the game often reuses the same local id across characters).
+    bool hasLocalPlayer = false;
+    std::int64_t lastLocalPlayerId = 0;
+    char lastLocalPlayerName[16] = {};
+    // List clear empties the model; the drawn chat stays stale until SyncChatVisual.
+    bool pendingChatVisualSync = false;
     // Set when we want to swallow the Use key near an innkeeper this frame.
     bool blockInnkeeperUseKey = false;
     // Rising-edge guard so the refuse chat line is not spammed while Use is held.
@@ -34,20 +41,31 @@ private:
     std::size_t clientHitListCursor = 0;
     std::deque<std::uint64_t> recentHitKeys;
 
-    // Vampire Bloodlust: 0 = sated, 1 = full thirst after ~1 in-game day without kills.
-    // Separate from the sleep/inn time sample so rewinds do not corrupt the hunger clock.
+    // Hunger 0…1 for Vampire. Own abs-time sample — must not share the sleep/inn rewind cache.
     float bloodlustThirst = 0.f;
     bool bloodlustHasAbsSample = false;
     float bloodlustLastAbsMs = 0.f;
+    // Separate hit cursors from lifesteal so its list walk does not skip finishing blows.
     std::size_t bloodlustHostHitCursor = 0;
     std::size_t bloodlustClientHitCursor = 0;
     std::deque<std::uint64_t> recentBloodlustHitKeys;
     std::deque<std::int64_t> recentKillGuids;
-    // Highest 10% thirst step already announced (0…10). Dropped on feed so climb can re-announce.
+    // Last announced 10% hunger step; lowered on feed so rising chat can fire again.
     int bloodlustLastReportedDecile = 0;
     bool bloodlustChatHalf = false;
     bool bloodlustChatHigh = false;
     bool bloodlustChatFull = false;
+
+    // AP / spell / haste scale for dark races; refreshed each tick from world clock hours.
+    enum class DarkTimePhase {
+        Unknown = -1,
+        Morning = 0,
+        Day = 1,
+        Evening = 2,
+        Night = 3,
+    };
+    DarkTimePhase darkTimePhase = DarkTimePhase::Unknown;
+    float darkTimeCombatMult = 1.f;
 
     enum class OnHitResource {
         Health,
@@ -60,6 +78,10 @@ private:
     void BlockTimeSkipIfDark(cube::Game* game, cube::Creature* player);
     void ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player);
     void PrintInnKeeperRefuseMessage(cube::Game* game);
+    void ClearSessionChat(cube::Game* game);
+    void SyncChatVisual(cube::Game* game);
+    void UpdateDarkTimeCombat(cube::Game* game, cube::Creature* player);
+    void NotifyDarkTimePhase(cube::Game* game, DarkTimePhase phase);
     void UpdateVampireLifesteal(cube::Game* game, cube::Creature* player);
     void UpdateVampireBloodlust(cube::Game* game, cube::Creature* player);
     void ResetBloodlustState();
@@ -92,6 +114,7 @@ private:
 
     float GetBloodlustHpMult() const;
     float GetBloodlustApMult() const;
+    float GetDarkTimeCombatMult() const;
     float GetHpMult(unsigned int race, unsigned char classType);
     float GetArmorMult(unsigned int race);
     float GetAttackPowerMult(unsigned int race);
@@ -108,6 +131,8 @@ private:
 
 public:
     void Update(cube::Game* game, cube::Creature* player);
+    // No local creature this tick (menu / character select) — clear session chat.
+    void OnNoLocalPlayer(cube::Game* game);
     void OnGetKeyboardState(BYTE* diKeys);
 
     void Initialize();

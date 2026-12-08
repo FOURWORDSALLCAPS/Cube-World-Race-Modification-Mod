@@ -20,19 +20,31 @@ constexpr float kMpAbsCeil = 1.0e5f;
 // Hit type 0 = connected strike. Other values cover block / miss / absorb and should not restore.
 constexpr uint8_t kHitTypeNormal = 0;
 
-// One calendar day in world clock ms (GetTime / SetTime(hour, minute) units).
+// World clock: one day = 24h of GetTime() milliseconds (see SetTime(hour, minute)).
 constexpr float kMsPerDay = 86400000.f;
-// World time to reach thirst 1.0. Use kMsPerDay/24 (~1 in-game hour) for faster playtests.
+// World-time span to fill thirst from 0 to 1. Shrink (e.g. /24) for faster playtests.
 constexpr float kBloodlustFullMs = kMsPerDay;
 constexpr float kBloodlustKillRelief = 0.25f;
 constexpr float kBloodlustHpPenalty = 0.4f;
 constexpr float kBloodlustApPenalty = 0.2f;
+// Keep max-HP mult away from zero so thirst cannot soft-lock the character.
 constexpr float kBloodlustMultFloor = 0.05f;
 constexpr float kBloodlustChatHalf = 0.5f;
 constexpr float kBloodlustChatHigh = 0.85f;
 constexpr float kBloodlustChatFull = 1.0f;
-// Town / service NPCs share classType with vendors starting at ItemVendor = 128.
+// Town / service NPCs use classType from this value upward — not valid Bloodlust prey.
 constexpr unsigned char kTownNpcClassMin = 128;
+
+// Dark-race combat phases from world clock hour (not wall clock).
+constexpr int kDarkMorningStartHour = 5;
+constexpr int kDarkDayStartHour = 9;
+constexpr int kDarkEveningStartHour = 17;
+constexpr int kDarkNightStartHour = 21;
+constexpr float kDarkMorningCombatMult = 0.9f;
+constexpr float kDarkDayCombatMult = 0.75f;
+constexpr float kDarkEveningCombatMult = 1.1f;
+constexpr float kDarkNightCombatMult = 1.25f;
+constexpr float kMsPerHour = 3600000.f;
 
 int ThirstPercent(float thirst01) {
     if (thirst01 <= 0.f) {
@@ -86,10 +98,48 @@ float WorldAbsMs(cube::World* world) {
 
 bool IsPlayer(cube::Creature* creature);
 
+void RaceSystem::OnNoLocalPlayer(cube::Game* game) {
+    tickGame = game;
+    tickPlayer = nullptr;
+    if (!hasLocalPlayer) {
+        return;
+    }
+    ClearSessionChat(game);
+    hasLocalPlayer = false;
+    lastLocalPlayerId = 0;
+    std::memset(lastLocalPlayerName, 0, sizeof(lastLocalPlayerName));
+    currentRace = -1;
+    hasTimeSample = false;
+    hostHitListCursor = 0;
+    clientHitListCursor = 0;
+    recentHitKeys.clear();
+    ResetBloodlustState();
+    darkTimePhase = DarkTimePhase::Unknown;
+    darkTimeCombatMult = 1.f;
+}
+
 void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     tickGame = game;
     tickPlayer = player;
     blockInnkeeperUseKey = false;
+
+    // Name check covers swaps where local id did not change and we missed a null-player tick.
+    const bool identityChanged = !hasLocalPlayer
+        || player->id != lastLocalPlayerId
+        || std::memcmp(player->entity_data.name, lastLocalPlayerName, sizeof(lastLocalPlayerName)) != 0;
+    if (identityChanged) {
+        if (hasLocalPlayer) {
+            ClearSessionChat(game);
+        }
+        hasLocalPlayer = true;
+        lastLocalPlayerId = player->id;
+        std::memcpy(lastLocalPlayerName, player->entity_data.name, sizeof(lastLocalPlayerName));
+        currentRace = -1;
+    }
+
+    if (pendingChatVisualSync) {
+        SyncChatVisual(game);
+    }
 
     if (player->entity_data.race != currentRace) {
         currentRace = player->entity_data.race;
@@ -99,11 +149,14 @@ void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
         clientHitListCursor = 0;
         recentHitKeys.clear();
         ResetBloodlustState();
+        darkTimePhase = DarkTimePhase::Unknown;
+        darkTimeCombatMult = 1.f;
     }
     ApplyAppearance(player);
     UpdateSwimMovementBoost(game, player);
     BlockTimeSkipIfDark(game, player);
     ForbidInnKeeperDialogIfDark(game, player);
+    UpdateDarkTimeCombat(game, player);
     UpdateVampireLifesteal(game, player);
     UpdateVampireBloodlust(game, player);
     UpdateElfManaOnHit(game, player);
@@ -149,8 +202,106 @@ bool RaceSystem::IsNearInnKeeper(cube::Game* game, cube::Creature* player) const
 
 void RaceSystem::PrintInnKeeperRefuseMessage(cube::Game* game) {
     if (!game || !game->gui.chat_widget) return;
-    // Chat refuse when a dark race tries to use an inn.
     game->PrintMessage(L"You are not of this world, traveler. Go away.", 200, 80, 80);
+}
+
+void RaceSystem::ClearSessionChat(cube::Game* game) {
+    if (!game || !game->gui.chat_widget) {
+        return;
+    }
+    // Chat log is shared for the whole client session; wipe it on character leave/swap.
+    auto& sections = game->gui.chat_widget->message_sections;
+    for (auto& section : sections) {
+        section.clear();
+    }
+    sections.clear();
+    pendingChatVisualSync = true;
+}
+
+void RaceSystem::SyncChatVisual(cube::Game* game) {
+    if (!game || !game->gui.chat_widget) {
+        pendingChatVisualSync = false;
+        return;
+    }
+    cube::ChatWidget* chat = game->gui.chat_widget;
+    auto& sections = chat->message_sections;
+    for (auto& section : sections) {
+        section.clear();
+    }
+    sections.clear();
+
+    // PrintMessage rebuilds the drawn log from the list. Empty nudge, then clear again + Draw
+    // so the player does not keep seeing the previous character's lines until the next pickup.
+    chat->PrintMessage(L"");
+    for (auto& section : sections) {
+        section.clear();
+    }
+    sections.clear();
+    chat->Draw();
+    pendingChatVisualSync = false;
+}
+
+float RaceSystem::GetDarkTimeCombatMult() const {
+    return darkTimeCombatMult;
+}
+
+void RaceSystem::NotifyDarkTimePhase(cube::Game* game, DarkTimePhase phase) {
+    if (!game || !game->gui.chat_widget) {
+        return;
+    }
+    switch (phase) {
+    case DarkTimePhase::Morning:
+        game->PrintMessage(L"Morning weakens you (-10% combat).", 160, 100, 80);
+        break;
+    case DarkTimePhase::Day:
+        game->PrintMessage(L"Day weakens you (-25% combat).", 180, 80, 60);
+        break;
+    case DarkTimePhase::Evening:
+        game->PrintMessage(L"Evening strengthens you (+10% combat).", 140, 80, 160);
+        break;
+    case DarkTimePhase::Night:
+        game->PrintMessage(L"Night strengthens you (+25% combat).", 120, 60, 180);
+        break;
+    default:
+        break;
+    }
+}
+
+void RaceSystem::UpdateDarkTimeCombat(cube::Game* game, cube::Creature* player) {
+    if (!game || !player) {
+        return;
+    }
+    if (!IsDarkRace(player->entity_data.race) || !game->world) {
+        darkTimeCombatMult = 1.f;
+        darkTimePhase = DarkTimePhase::Unknown;
+        return;
+    }
+
+    int hour = static_cast<int>(game->world->GetTime() / kMsPerHour);
+    if (hour < 0) {
+        hour = 0;
+    } else if (hour > 23) {
+        hour = 23;
+    }
+
+    DarkTimePhase phase = DarkTimePhase::Night;
+    float mult = kDarkNightCombatMult;
+    if (hour >= kDarkMorningStartHour && hour < kDarkDayStartHour) {
+        phase = DarkTimePhase::Morning;
+        mult = kDarkMorningCombatMult;
+    } else if (hour >= kDarkDayStartHour && hour < kDarkEveningStartHour) {
+        phase = DarkTimePhase::Day;
+        mult = kDarkDayCombatMult;
+    } else if (hour >= kDarkEveningStartHour && hour < kDarkNightStartHour) {
+        phase = DarkTimePhase::Evening;
+        mult = kDarkEveningCombatMult;
+    }
+
+    darkTimeCombatMult = mult;
+    if (phase != darkTimePhase) {
+        darkTimePhase = phase;
+        NotifyDarkTimePhase(game, phase);
+    }
 }
 
 void RaceSystem::ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player) {
@@ -327,11 +478,9 @@ bool RaceSystem::IsBloodlustFeedTarget(cube::Creature* target) const {
     if (!target) {
         return false;
     }
-    // Other players do not feed Bloodlust.
     if (IsPlayer(target)) {
         return false;
     }
-    // Vendors / innkeepers / masters — not prey.
     if (target->entity_data.classType >= kTownNpcClassMin) {
         return false;
     }
@@ -406,7 +555,7 @@ void RaceSystem::AdvanceBloodlustThirst(cube::Game* game) {
         return;
     }
 
-    // Bed/inn rewinds for dark races can jump the clock backward — never subtract thirst from that.
+    // Sleep/inn rewind can make abs time jump backward; ignore negative dt so thirst does not spike.
     const float dt = absNow - bloodlustLastAbsMs;
     bloodlustLastAbsMs = absNow;
     if (!(dt > 0.f)) {
@@ -471,7 +620,7 @@ void RaceSystem::ProcessBloodlustKillList(
             recentBloodlustHitKeys.pop_front();
         }
 
-        // Missing guid usually means despawn/unload — do not treat as a kill.
+        // Guid gone from the map is usually unload/despawn, not a confirmed finishing blow.
         auto it = world->id_to_creature_map.find(static_cast<uint64_t>(hit.damage_to_guid));
         if (it == world->id_to_creature_map.end()) {
             continue;
@@ -484,6 +633,7 @@ void RaceSystem::ProcessBloodlustKillList(
             continue;
         }
 
+        // Overkill / host+client mirrors can deliver several packets for one corpse.
         bool seenKill = false;
         for (std::int64_t recentGuid : recentKillGuids) {
             if (recentGuid == hit.damage_to_guid) {
@@ -504,7 +654,7 @@ void RaceSystem::ProcessBloodlustKillList(
         if (bloodlustThirst < 0.f) {
             bloodlustThirst = 0.f;
         }
-        // Allow threshold chat again after feeding below each mark.
+        // Feeding below a flavor threshold should allow that line again on the next climb.
         if (bloodlustThirst < kBloodlustChatHalf) {
             bloodlustChatHalf = false;
         }
@@ -528,7 +678,6 @@ void RaceSystem::UpdateVampireBloodlust(cube::Game* game, cube::Creature* player
 
     AdvanceBloodlustThirst(game);
 
-    // Own cursors so lifesteal's hit-list walk does not hide finishing blows.
     ProcessBloodlustKillList(
         game,
         player,
@@ -544,7 +693,7 @@ void RaceSystem::UpdateVampireBloodlust(cube::Game* game, cube::Creature* player
             &bloodlustClientHitCursor);
     }
 
-    // Shrinking max HP must pull current HP down or the bar stays overcapped.
+    // Thirst can lower GetMaxHP(); without a clamp current HP stays above the new max.
     const float maxHp = player->GetMaxHP();
     if (player->entity_data.HP > maxHp) {
         player->entity_data.HP = maxHp;
@@ -912,7 +1061,7 @@ void RaceSystem::OnHPCalculated(cube::Creature* creature, float* hp) {
         return;
     }
     *hp *= GetHpMult(creature->entity_data.race, creature->entity_data.classType);
-    // Bloodlust is session state for the local Vampire only.
+    // Thirst is tracked only for the local Vampire — do not apply it to other players.
     if (tickPlayer && creature == tickPlayer && IsVampire(creature->entity_data.race)) {
         *hp *= GetBloodlustHpMult();
     }
@@ -929,6 +1078,9 @@ void RaceSystem::OnAttackPowerCalculated(cube::Creature* creature, float* power)
         return;
     }
     *power *= GetAttackPowerMult(creature->entity_data.race);
+    if (IsDarkRace(creature->entity_data.race)) {
+        *power *= GetDarkTimeCombatMult();
+    }
     if (tickPlayer && creature == tickPlayer && IsVampire(creature->entity_data.race)) {
         *power *= GetBloodlustApMult();
     }
@@ -945,6 +1097,9 @@ void RaceSystem::OnSpellPowerCalculated(cube::Creature* creature, float* power) 
     if ((elf && creature->entity_data.classType == 3) || frogman) {
         *power *= GetSpellPowerMult(race);
     }
+    if (IsDarkRace(race)) {
+        *power *= GetDarkTimeCombatMult();
+    }
 }
 
 void RaceSystem::OnCriticalCalculated(cube::Creature* creature, float* critical) {
@@ -954,8 +1109,12 @@ void RaceSystem::OnCriticalCalculated(cube::Creature* creature, float* critical)
 }
 
 void RaceSystem::OnHasteCalculated(cube::Creature* creature, float* haste) {
-    if (IsPlayer(creature)) {
-        *haste *= GetHasteMult(creature->entity_data.race);
+    if (!IsPlayer(creature)) {
+        return;
+    }
+    *haste *= GetHasteMult(creature->entity_data.race);
+    if (IsDarkRace(creature->entity_data.race)) {
+        *haste *= GetDarkTimeCombatMult();
     }
 }
 
