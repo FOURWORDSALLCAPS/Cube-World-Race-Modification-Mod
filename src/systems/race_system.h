@@ -34,6 +34,20 @@ private:
     std::size_t clientHitListCursor = 0;
     std::deque<std::uint64_t> recentHitKeys;
 
+    // Vampire Bloodlust: 0 = sated, 1 = full thirst after ~1 in-game day without kills.
+    // Separate from the sleep/inn time sample so rewinds do not corrupt the hunger clock.
+    float bloodlustThirst = 0.f;
+    bool bloodlustHasAbsSample = false;
+    float bloodlustLastAbsMs = 0.f;
+    std::size_t bloodlustHostHitCursor = 0;
+    std::size_t bloodlustClientHitCursor = 0;
+    std::deque<std::uint64_t> recentBloodlustHitKeys;
+    std::deque<std::int64_t> recentKillGuids;
+    // Highest 10% thirst step already announced (0…10). Dropped on feed so climb can re-announce.
+    int bloodlustLastReportedDecile = 0;
+    bool bloodlustChatHalf = false;
+    bool bloodlustChatHigh = false;
+    bool bloodlustChatFull = false;
 
     enum class OnHitResource {
         Health,
@@ -47,6 +61,19 @@ private:
     void ForbidInnKeeperDialogIfDark(cube::Game* game, cube::Creature* player);
     void PrintInnKeeperRefuseMessage(cube::Game* game);
     void UpdateVampireLifesteal(cube::Game* game, cube::Creature* player);
+    void UpdateVampireBloodlust(cube::Game* game, cube::Creature* player);
+    void ResetBloodlustState();
+    void AdvanceBloodlustThirst(cube::Game* game);
+    void ProcessBloodlustKillList(
+        cube::Game* game,
+        cube::Creature* player,
+        cube::World* world,
+        std::list<cube::ServerUpdates::SU_HitPacket>& hits,
+        std::size_t* cursor);
+    void NotifyBloodlustFeed(cube::Game* game, float thirstBefore);
+    void NotifyBloodlustDeciles(cube::Game* game);
+    void NotifyBloodlustThresholds(cube::Game* game);
+    void SyncBloodlustDecileAfterFeed();
     void UpdateElfManaOnHit(cube::Game* game, cube::Creature* player);
     void ProcessOnHitResourceList(
         cube::Creature* player,
@@ -58,10 +85,13 @@ private:
     bool IsSleeping(cube::Creature* player) const;
     bool IsInteractingWithInnKeeper(cube::Game* game) const;
     bool IsNearInnKeeper(cube::Game* game, cube::Creature* player) const;
+    bool IsBloodlustFeedTarget(cube::Creature* target) const;
 
     bool IsPlayerInWater(cube::Game* game, cube::Creature* player);
     bool IsPlayerOnBoat(cube::Game* game, cube::Creature* player);
 
+    float GetBloodlustHpMult() const;
+    float GetBloodlustApMult() const;
     float GetHpMult(unsigned int race, unsigned char classType);
     float GetArmorMult(unsigned int race);
     float GetAttackPowerMult(unsigned int race);

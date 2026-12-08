@@ -3,7 +3,9 @@
 #include "../hooks/on_swim_movement.h"
 #include "../hooks/on_lamp_diameter.h"
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <cwchar>
 
 cube::Creature* g_swimPlayer = nullptr;
 float g_swimMult = 1.0f;
@@ -12,10 +14,45 @@ namespace {
 constexpr float kVampireLifestealRatio = 0.15f;
 constexpr float kElfManaOnHitRatio = 0.015f;
 constexpr std::size_t kMaxRecentHitKeys = 64;
+constexpr std::size_t kMaxRecentKillGuids = 32;
 // Absolute MP ceiling until a real max-MP getter/field is confirmed.
 constexpr float kMpAbsCeil = 1.0e5f;
 // Hit type 0 = connected strike. Other values cover block / miss / absorb and should not restore.
 constexpr uint8_t kHitTypeNormal = 0;
+
+// One calendar day in world clock ms (GetTime / SetTime(hour, minute) units).
+constexpr float kMsPerDay = 86400000.f;
+// World time to reach thirst 1.0. Use kMsPerDay/24 (~1 in-game hour) for faster playtests.
+constexpr float kBloodlustFullMs = kMsPerDay;
+constexpr float kBloodlustKillRelief = 0.25f;
+constexpr float kBloodlustHpPenalty = 0.4f;
+constexpr float kBloodlustApPenalty = 0.2f;
+constexpr float kBloodlustMultFloor = 0.05f;
+constexpr float kBloodlustChatHalf = 0.5f;
+constexpr float kBloodlustChatHigh = 0.85f;
+constexpr float kBloodlustChatFull = 1.0f;
+// Town / service NPCs share classType with vendors starting at ItemVendor = 128.
+constexpr unsigned char kTownNpcClassMin = 128;
+
+int ThirstPercent(float thirst01) {
+    if (thirst01 <= 0.f) {
+        return 0;
+    }
+    if (thirst01 >= 1.f) {
+        return 100;
+    }
+    return static_cast<int>(thirst01 * 100.f + 0.5f);
+}
+
+int ThirstDecile(float thirst01) {
+    if (thirst01 <= 0.f) {
+        return 0;
+    }
+    if (thirst01 >= 1.f) {
+        return 10;
+    }
+    return static_cast<int>(thirst01 * 10.f + 1e-5f);
+}
 
 // The packet field is typed as int32, but some paths store a float in the same 4 bytes.
 // Prefer a sane float decode; otherwise treat the bits as a plain integer.
@@ -38,7 +75,16 @@ std::uint64_t MakeHitKey(const cube::ServerUpdates::SU_HitPacket& hit) {
     h ^= static_cast<std::uint64_t>(hit.some_pos.z) << 13;
     return h;
 }
+
+float WorldAbsMs(cube::World* world) {
+    if (!world) {
+        return 0.f;
+    }
+    return static_cast<float>(world->state.day) * kMsPerDay + world->GetTime();
+}
 } // namespace
+
+bool IsPlayer(cube::Creature* creature);
 
 void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     tickGame = game;
@@ -52,12 +98,14 @@ void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
         hostHitListCursor = 0;
         clientHitListCursor = 0;
         recentHitKeys.clear();
+        ResetBloodlustState();
     }
     ApplyAppearance(player);
     UpdateSwimMovementBoost(game, player);
     BlockTimeSkipIfDark(game, player);
     ForbidInnKeeperDialogIfDark(game, player);
     UpdateVampireLifesteal(game, player);
+    UpdateVampireBloodlust(game, player);
     UpdateElfManaOnHit(game, player);
 }
 
@@ -249,6 +297,261 @@ void RaceSystem::UpdateVampireLifesteal(cube::Game* game, cube::Creature* player
             OnHitResource::Health,
             kVampireLifestealRatio);
     }
+}
+
+void RaceSystem::ResetBloodlustState() {
+    bloodlustThirst = 0.f;
+    bloodlustHasAbsSample = false;
+    bloodlustLastAbsMs = 0.f;
+    bloodlustHostHitCursor = 0;
+    bloodlustClientHitCursor = 0;
+    recentBloodlustHitKeys.clear();
+    recentKillGuids.clear();
+    bloodlustLastReportedDecile = 0;
+    bloodlustChatHalf = false;
+    bloodlustChatHigh = false;
+    bloodlustChatFull = false;
+}
+
+float RaceSystem::GetBloodlustHpMult() const {
+    const float mult = 1.f - bloodlustThirst * kBloodlustHpPenalty;
+    return (mult > kBloodlustMultFloor) ? mult : kBloodlustMultFloor;
+}
+
+float RaceSystem::GetBloodlustApMult() const {
+    const float mult = 1.f - bloodlustThirst * kBloodlustApPenalty;
+    return (mult > kBloodlustMultFloor) ? mult : kBloodlustMultFloor;
+}
+
+bool RaceSystem::IsBloodlustFeedTarget(cube::Creature* target) const {
+    if (!target) {
+        return false;
+    }
+    // Other players do not feed Bloodlust.
+    if (IsPlayer(target)) {
+        return false;
+    }
+    // Vendors / innkeepers / masters — not prey.
+    if (target->entity_data.classType >= kTownNpcClassMin) {
+        return false;
+    }
+    return true;
+}
+
+void RaceSystem::NotifyBloodlustFeed(cube::Game* game, float thirstBefore) {
+    if (!game || !game->gui.chat_widget) {
+        return;
+    }
+    wchar_t buf[96];
+    std::swprintf(
+        buf,
+        sizeof(buf) / sizeof(buf[0]),
+        L"Thirst eases: %d%% -> %d%%",
+        ThirstPercent(thirstBefore),
+        ThirstPercent(bloodlustThirst));
+    game->PrintMessage(buf, 180, 40, 40);
+}
+
+void RaceSystem::SyncBloodlustDecileAfterFeed() {
+    bloodlustLastReportedDecile = ThirstDecile(bloodlustThirst);
+}
+
+void RaceSystem::NotifyBloodlustDeciles(cube::Game* game) {
+    if (!game || !game->gui.chat_widget) {
+        return;
+    }
+    const int decile = ThirstDecile(bloodlustThirst);
+    while (bloodlustLastReportedDecile < decile) {
+        ++bloodlustLastReportedDecile;
+        if (bloodlustLastReportedDecile < 1) {
+            continue;
+        }
+        wchar_t buf[64];
+        std::swprintf(
+            buf,
+            sizeof(buf) / sizeof(buf[0]),
+            L"Thirst: %d%%",
+            bloodlustLastReportedDecile * 10);
+        game->PrintMessage(buf, 160, 70, 70);
+    }
+}
+
+void RaceSystem::NotifyBloodlustThresholds(cube::Game* game) {
+    if (!game || !game->gui.chat_widget) {
+        return;
+    }
+    if (!bloodlustChatHalf && bloodlustThirst >= kBloodlustChatHalf) {
+        game->PrintMessage(L"A dull hunger stirs in your veins.", 160, 60, 60);
+        bloodlustChatHalf = true;
+    }
+    if (!bloodlustChatHigh && bloodlustThirst >= kBloodlustChatHigh) {
+        game->PrintMessage(L"Bloodlust gnaws at your strength.", 180, 40, 40);
+        bloodlustChatHigh = true;
+    }
+    if (!bloodlustChatFull && bloodlustThirst >= kBloodlustChatFull) {
+        game->PrintMessage(L"You are parched. Hunt, or weaken.", 200, 30, 30);
+        bloodlustChatFull = true;
+    }
+}
+
+void RaceSystem::AdvanceBloodlustThirst(cube::Game* game) {
+    if (!game || !game->world) {
+        return;
+    }
+
+    const float absNow = WorldAbsMs(game->world);
+    if (!bloodlustHasAbsSample) {
+        bloodlustHasAbsSample = true;
+        bloodlustLastAbsMs = absNow;
+        return;
+    }
+
+    // Bed/inn rewinds for dark races can jump the clock backward — never subtract thirst from that.
+    const float dt = absNow - bloodlustLastAbsMs;
+    bloodlustLastAbsMs = absNow;
+    if (!(dt > 0.f)) {
+        return;
+    }
+
+    bloodlustThirst += dt / kBloodlustFullMs;
+    if (bloodlustThirst > 1.f) {
+        bloodlustThirst = 1.f;
+    }
+}
+
+void RaceSystem::ProcessBloodlustKillList(
+    cube::Game* game,
+    cube::Creature* player,
+    cube::World* world,
+    std::list<cube::ServerUpdates::SU_HitPacket>& hits,
+    std::size_t* cursor) {
+    if (!game || !player || !world || !cursor) {
+        return;
+    }
+
+    const std::size_t size = hits.size();
+    if (size < *cursor) {
+        *cursor = 0;
+    }
+
+    std::size_t index = 0;
+    for (const cube::ServerUpdates::SU_HitPacket& hit : hits) {
+        if (index++ < *cursor) {
+            continue;
+        }
+
+        if (hit.damage_from_guid != player->id) {
+            continue;
+        }
+        if (hit.damage_to_guid == 0 || hit.damage_to_guid == player->id) {
+            continue;
+        }
+        if (hit.some_hit_type_byte != kHitTypeNormal) {
+            continue;
+        }
+
+        const float damage = HitPacketDamage(hit);
+        if (!(damage > 0.f)) {
+            continue;
+        }
+
+        const std::uint64_t key = MakeHitKey(hit);
+        bool seenHit = false;
+        for (std::uint64_t recent : recentBloodlustHitKeys) {
+            if (recent == key) {
+                seenHit = true;
+                break;
+            }
+        }
+        if (seenHit) {
+            continue;
+        }
+        recentBloodlustHitKeys.push_back(key);
+        while (recentBloodlustHitKeys.size() > kMaxRecentHitKeys) {
+            recentBloodlustHitKeys.pop_front();
+        }
+
+        // Missing guid usually means despawn/unload — do not treat as a kill.
+        auto it = world->id_to_creature_map.find(static_cast<uint64_t>(hit.damage_to_guid));
+        if (it == world->id_to_creature_map.end()) {
+            continue;
+        }
+        cube::Creature* target = it->second;
+        if (!target || !(target->entity_data.HP <= 0.f)) {
+            continue;
+        }
+        if (!IsBloodlustFeedTarget(target)) {
+            continue;
+        }
+
+        bool seenKill = false;
+        for (std::int64_t recentGuid : recentKillGuids) {
+            if (recentGuid == hit.damage_to_guid) {
+                seenKill = true;
+                break;
+            }
+        }
+        if (seenKill) {
+            continue;
+        }
+        recentKillGuids.push_back(hit.damage_to_guid);
+        while (recentKillGuids.size() > kMaxRecentKillGuids) {
+            recentKillGuids.pop_front();
+        }
+
+        const float thirstBefore = bloodlustThirst;
+        bloodlustThirst -= kBloodlustKillRelief;
+        if (bloodlustThirst < 0.f) {
+            bloodlustThirst = 0.f;
+        }
+        // Allow threshold chat again after feeding below each mark.
+        if (bloodlustThirst < kBloodlustChatHalf) {
+            bloodlustChatHalf = false;
+        }
+        if (bloodlustThirst < kBloodlustChatHigh) {
+            bloodlustChatHigh = false;
+        }
+        if (bloodlustThirst < kBloodlustChatFull) {
+            bloodlustChatFull = false;
+        }
+        SyncBloodlustDecileAfterFeed();
+        NotifyBloodlustFeed(game, thirstBefore);
+    }
+
+    *cursor = size;
+}
+
+void RaceSystem::UpdateVampireBloodlust(cube::Game* game, cube::Creature* player) {
+    if (!game || !player || !IsVampire(player->entity_data.race)) {
+        return;
+    }
+
+    AdvanceBloodlustThirst(game);
+
+    // Own cursors so lifesteal's hit-list walk does not hide finishing blows.
+    ProcessBloodlustKillList(
+        game,
+        player,
+        &game->host.world,
+        game->host.world.server_updates.hit_packet_list,
+        &bloodlustHostHitCursor);
+    if (game->world) {
+        ProcessBloodlustKillList(
+            game,
+            player,
+            game->world,
+            game->world->server_updates.hit_packet_list,
+            &bloodlustClientHitCursor);
+    }
+
+    // Shrinking max HP must pull current HP down or the bar stays overcapped.
+    const float maxHp = player->GetMaxHP();
+    if (player->entity_data.HP > maxHp) {
+        player->entity_data.HP = maxHp;
+    }
+
+    NotifyBloodlustDeciles(game);
+    NotifyBloodlustThresholds(game);
 }
 
 void RaceSystem::UpdateElfManaOnHit(cube::Game* game, cube::Creature* player) {
@@ -605,8 +908,13 @@ float RaceSystem::GetDiveStaminaCostMult(unsigned int race) {
 }
 
 void RaceSystem::OnHPCalculated(cube::Creature* creature, float* hp) {
-    if (IsPlayer(creature)) {
-        *hp *= GetHpMult(creature->entity_data.race, creature->entity_data.classType);
+    if (!IsPlayer(creature)) {
+        return;
+    }
+    *hp *= GetHpMult(creature->entity_data.race, creature->entity_data.classType);
+    // Bloodlust is session state for the local Vampire only.
+    if (tickPlayer && creature == tickPlayer && IsVampire(creature->entity_data.race)) {
+        *hp *= GetBloodlustHpMult();
     }
 }
 
@@ -617,8 +925,12 @@ void RaceSystem::OnArmorCalculated(cube::Creature* creature, float* armor) {
 }
 
 void RaceSystem::OnAttackPowerCalculated(cube::Creature* creature, float* power) {
-    if (IsPlayer(creature)) {
-        *power *= GetAttackPowerMult(creature->entity_data.race);
+    if (!IsPlayer(creature)) {
+        return;
+    }
+    *power *= GetAttackPowerMult(creature->entity_data.race);
+    if (tickPlayer && creature == tickPlayer && IsVampire(creature->entity_data.race)) {
+        *power *= GetBloodlustApMult();
     }
 }
 

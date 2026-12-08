@@ -26,7 +26,7 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 | **Goblin** | +30% Attack Speed, -30% Size | -50% Max HP, -20% Attack Power, -20% Armor |
 | **Lizardman** | +100% Swimming Speed, +20% Critical Chance | — |
 | **Undead** | +20% Attack Speed, +20% Attack Power, +20% Critical Chance | -25% Max HP, -25% Armor; cannot sleep / inn time-skip |
-| **Vampire** | 15% lifesteal from physical melee hits | Cannot sleep / inn time-skip |
+| **Vampire** | 15% lifesteal from physical melee hits | Cannot sleep / inn time-skip; Bloodlust (thirst over ~1 in-game day → up to −40% Max HP / −20% Attack Power; kills ease thirst) |
 | **Frogman** | +150% Swimming Speed, +30% Spell Power | -15% Armor |
 
 ## How It Works
@@ -37,6 +37,7 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 - **Ork** climb / roll / dive stamina costs are halved by patching the game’s stamina float constants.
 - **Undead / Vampire** cannot sleep on beds and cannot open innkeeper dialog (no time skip); innkeeper replies with a refuse chat line.
 - **Vampire** heals for 15% of damage dealt by physical melee hits (fists / swords / axes / maces / daggers / great-weapons; not bow / staff / wand / boomerang).
+- **Vampire Bloodlust** (session-only): thirst rises over ~1 in-game day without kills (up to −40% Max HP and −20% Attack Power). Finishing blows by the player ease thirst (−0.25 each; town NPCs / other players do not count). Chat shows thirst % every 10% and on feed. Resets on logout / race change.
 - **Elf (non-Mage)** restores mana for 1.5% of damage dealt by the same physical melee hits (replaces Mana Generation; Mage keeps Spell Power + Mana Gen instead).
 - **Dwarf** lamp diameter is ×1.5 via hook on the diameter formula (`sub` at RVA `0x5F6E0`); result is stored at Creature `+0x198` each tick (UI radius = diameter/2).
 
