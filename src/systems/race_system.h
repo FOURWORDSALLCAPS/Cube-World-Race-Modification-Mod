@@ -104,6 +104,8 @@ private:
         OnHitResource resource,
         float ratio);
     bool IsPhysicalMeleeLoadout(cube::Creature* player) const;
+    bool IsPhysicalRangedLoadout(cube::Creature* player) const;
+    float GetVampireLifestealRatio(cube::Creature* player) const;
     bool IsSleeping(cube::Creature* player) const;
     bool IsInteractingWithInnKeeper(cube::Game* game) const;
     bool IsNearInnKeeper(cube::Game* game, cube::Creature* player) const;

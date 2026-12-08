@@ -11,7 +11,8 @@ cube::Creature* g_swimPlayer = nullptr;
 float g_swimMult = 1.0f;
 
 namespace {
-constexpr float kVampireLifestealRatio = 0.15f;
+constexpr float kVampireMeleeLifestealRatio = 0.15f;
+constexpr float kVampireRangedLifestealRatio = 0.05f;
 constexpr float kElfManaOnHitRatio = 0.015f;
 constexpr std::size_t kMaxRecentHitKeys = 64;
 constexpr std::size_t kMaxRecentKillGuids = 32;
@@ -425,11 +426,43 @@ bool RaceSystem::IsPhysicalMeleeLoadout(cube::Creature* player) const {
     return false;
 }
 
+bool RaceSystem::IsPhysicalRangedLoadout(cube::Creature* player) const {
+    if (!player) {
+        return false;
+    }
+
+    const cube::Item& right = player->entity_data.equipment.weapon_right;
+    const cube::Item& left = player->entity_data.equipment.weapon_left;
+
+    if (right.category == WeaponCategory::Weapons && IsPhysicalRangedWeaponId(right.id)) {
+        return true;
+    }
+    if (left.category == WeaponCategory::Weapons && IsPhysicalRangedWeaponId(left.id)) {
+        return true;
+    }
+    return false;
+}
+
+float RaceSystem::GetVampireLifestealRatio(cube::Creature* player) const {
+    if (!player) {
+        return 0.f;
+    }
+    // Melee stays the strong drain; bow/crossbow/boomerang get a weaker siphon; magic waits.
+    if (IsPhysicalMeleeLoadout(player)) {
+        return kVampireMeleeLifestealRatio;
+    }
+    if (IsPhysicalRangedLoadout(player)) {
+        return kVampireRangedLifestealRatio;
+    }
+    return 0.f;
+}
+
 void RaceSystem::UpdateVampireLifesteal(cube::Game* game, cube::Creature* player) {
     if (!game || !player || !IsVampire(player->entity_data.race)) {
         return;
     }
-    if (!IsPhysicalMeleeLoadout(player)) {
+    const float ratio = GetVampireLifestealRatio(player);
+    if (!(ratio > 0.f)) {
         return;
     }
 
@@ -439,14 +472,14 @@ void RaceSystem::UpdateVampireLifesteal(cube::Game* game, cube::Creature* player
         game->host.world.server_updates.hit_packet_list,
         &hostHitListCursor,
         OnHitResource::Health,
-        kVampireLifestealRatio);
+        ratio);
     if (game->world) {
         ProcessOnHitResourceList(
             player,
             game->world->server_updates.hit_packet_list,
             &clientHitListCursor,
             OnHitResource::Health,
-            kVampireLifestealRatio);
+            ratio);
     }
 }
 

@@ -29,7 +29,7 @@ namespace WeaponId {
     constexpr int Torch = 20;
 }
 
-// Physical close-range weapons used for vampire lifesteal (not bows / magic).
+// Physical close-range weapons used for vampire melee lifesteal (not bows / magic).
 inline bool IsPhysicalMeleeWeaponId(int id) {
     switch (id) {
     case WeaponId::Sword:
@@ -44,6 +44,18 @@ inline bool IsPhysicalMeleeWeaponId(int id) {
     case WeaponId::Fork:
     case WeaponId::Pickaxe:
     case WeaponId::Torch:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Physical projectiles — weaker vampire drain than melee; staff/wand stay out for now.
+inline bool IsPhysicalRangedWeaponId(int id) {
+    switch (id) {
+    case WeaponId::Bow:
+    case WeaponId::Crossbow:
+    case WeaponId::Boomerang:
         return true;
     default:
         return false;
