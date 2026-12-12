@@ -9,7 +9,8 @@
 - Vampire Bloodlust: thirst 0…1 over ~1 in-game day; scales Max HP / Attack Power; finishing blows (−0.25 thirst); session-only
 - Clear session chat when leaving the world to the menu / character select, and force chat UI rebuild on next world enter
 - Elf (non-Mage): 1.5% mana-on-hit from physical melee (same hit list); Mana Gen +50% is Mage-only
-- Dwarf: lamp diameter ×1.5 (hook RVA `0x5F6E0` → Creature `+0x198`; skill `+0xB74` alone is UI input only)
+- Dwarf: lamp diameter ×2.5 (hook RVA `0x5F6E0` → Creature `+0x198`; skill `+0xB74` alone is UI input only)
+- Dwarf: 20% chance doubled coin drops only (DropLoot `0x2A6860`, coin value imm `0x2A7602+4`; gear/special untouched)
 
 ## [0.0.1] - 2026-05-22
 - Adding mod

@@ -28,7 +28,7 @@ extern "C" float HookedGetLampDiameter(cube::Creature* creature) {
 
     float diameter = LampSkillToDiameterMeters(skill);
     if (creature && IsDwarf(creature->entity_data.race)) {
-        diameter *= 1.5f;
+        diameter *= 2.5f;
     }
     return diameter;
 }

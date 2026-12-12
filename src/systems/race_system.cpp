@@ -2,6 +2,7 @@
 #include "../memory_helper.h"
 #include "../hooks/on_swim_movement.h"
 #include "../hooks/on_lamp_diameter.h"
+#include "../hooks/on_dwarf_gold_drop.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1180,6 +1181,7 @@ void RaceSystem::Initialize() {
 
     InitializeSwimMovementHook();
     InitializeLampDiameterHook();
+    InitializeDwarfGoldDropHook();
 }
 
 void RaceSystem::ApplyStaminaCostPatch(cube::Creature* player) {
