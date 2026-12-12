@@ -1,11 +1,12 @@
 # Changelog
 
 ## [Unreleased]
+- Optional `RaceModificationMod.ini` beside the DLL. The release file has every mechanic `on`; a missing file does the same. Set a line to `off` and restart to disable that mechanic
 - Lizardman / Frogman swim speed (movement hook `0x2BE3F2`, water blocks, boat gated by `anim_id == 64`)
 - Undead / Vampire: block bed sleep (`anim_id == 56`); forbid innkeeper dialog (`InnKeeper=132`, Use block + `EndTalk`) with refuse chat line
 - Undead / Vampire: day/night combat mult on AP / Spell Power / Haste (Morning −10%, Day −25%, Evening +10%, Night +25%); phase chat
 - Vampire: 15% lifesteal from physical melee hits via `server_updates.hit_packet_list`
-- Vampire: 5% lifesteal from bow / crossbow / boomerang
+- Vampire: 9% lifesteal from bow / crossbow / boomerang
 - Vampire Bloodlust: thirst 0…1 over ~1 in-game day; scales Max HP / Attack Power; finishing blows (−0.25 thirst); session-only
 - Clear session chat when leaving the world to the menu / character select, and force chat UI rebuild on next world enter
 - Elf (non-Mage): 1.5% mana-on-hit from physical melee (same hit list); Mana Gen +50% is Mage-only

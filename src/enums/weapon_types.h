@@ -61,3 +61,19 @@ inline bool IsPhysicalRangedWeaponId(int id) {
         return false;
     }
 }
+
+// Quiver / loose arrows sit in a weapon slot but are not the swing itself.
+inline bool IsAmmoWeaponId(int id) {
+    return id == WeaponId::Arrow || id == WeaponId::Arrows;
+}
+
+inline bool IsMagicWeaponId(int id) {
+    switch (id) {
+    case WeaponId::Staff:
+    case WeaponId::Wand:
+    case WeaponId::Bracelet:
+        return true;
+    default:
+        return false;
+    }
+}

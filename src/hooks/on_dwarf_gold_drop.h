@@ -2,6 +2,7 @@
 #include "cwsdk.h"
 #include "../hooks.h"
 #include "../memory_helper.h"
+#include "../config/feature_config.h"
 #include "../enums/races.h"
 #include <cstdint>
 #include <cstdlib>
@@ -39,6 +40,10 @@ bool ShouldTryDwarfGoldDouble() {
     }
     cube::Creature* player = game->GetPlayer();
     if (!player || !IsDwarf(player->entity_data.race)) {
+        return false;
+    }
+    // Off leaves the coin immediate untouched. Check before the roll so a disabled dwarf does not consume it.
+    if (!FeatureConfig::Instance().Enabled(Feature::DwarfGold)) {
         return false;
     }
     return (std::rand() % 100) < kDwarfGoldDoubleChancePercent;

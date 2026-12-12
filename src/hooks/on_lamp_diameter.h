@@ -1,6 +1,7 @@
 #pragma once
 #include "cwsdk.h"
 #include "../hooks.h"
+#include "../config/feature_config.h"
 #include "../enums/races.h"
 
 namespace {
@@ -27,7 +28,9 @@ extern "C" float HookedGetLampDiameter(cube::Creature* creature) {
     }
 
     float diameter = LampSkillToDiameterMeters(skill);
-    if (creature && IsDwarf(creature->entity_data.race)) {
+    // Flag off: keep the vanilla diameter. The hook stays installed either way.
+    if (creature && IsDwarf(creature->entity_data.race)
+        && FeatureConfig::Instance().Enabled(Feature::DwarfLamp)) {
         diameter *= 2.5f;
     }
     return diameter;
