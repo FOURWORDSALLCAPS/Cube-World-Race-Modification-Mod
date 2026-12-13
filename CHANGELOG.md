@@ -11,6 +11,7 @@
 - Clear session chat when leaving the world to the menu / character select, and force chat UI rebuild on next world enter
 - Elf (non-Mage): 0.75% mana-on-hit from physical melee (same hit list); Mana Gen +50% is Mage-only
 - Vampire ninja / scout: Shift+Space flip keeps half its upward speed while flying (`kFlipUpScale`, movement step at `0x2BE3F2`)
+- Vampire in the air: walk/Ctrl descends faster (`kDescendBlocks`); on the ground it still walks
 - Dwarf: lamp diameter ×2.5 (hook RVA `0x5F6E0` → Creature `+0x198`; skill `+0xB74` alone is UI input only)
 - Dwarf: 20% chance doubled coin drops only (DropLoot `0x2A6860`, coin value imm `0x2A7602+4`; gear/special untouched)
 
