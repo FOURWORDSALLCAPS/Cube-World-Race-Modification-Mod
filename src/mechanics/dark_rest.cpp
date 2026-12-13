@@ -2,6 +2,7 @@
 #include "../config/feature_config.h"
 #include "../enums/npc_class_types.h"
 #include "../enums/races.h"
+#include "player.h"
 
 namespace {
 
@@ -9,6 +10,14 @@ namespace {
 constexpr int kSleepAnimationStateId = 56;
 // How close the player must be to an innkeeper NPC before we treat Use as "talk to inn".
 constexpr int64_t kInnKeeperBlockRangeDots = 4 * (int64_t)cube::DOTS_PER_BLOCK;
+// The sleep skip is applied when the pose ends, sometimes a few frames later.
+constexpr int kHoldAfterSleepFrames = 20;
+
+void WriteClock(cube::World* world, int day, float timeMs) {
+    if (!world) return;
+    world->state.day = day;
+    world->SetTime(timeMs);
+}
 
 } // namespace
 
@@ -23,6 +32,7 @@ void DarkRest::BeginTick(cube::Game* game) {
 
 void DarkRest::ResetTimeSample() {
     hasTimeSample_ = false;
+    holdFrames_ = 0;
 }
 
 void DarkRest::Update(cube::Game* game, cube::Creature* player) {
@@ -95,9 +105,8 @@ void DarkRest::ForbidInn(cube::Game* game, cube::Creature* player) {
     game->field_1EA0 = 0;
     game->field_1E98 = 0;
 
-    if (hasTimeSample_ && game->world) {
-        game->world->state.day = lastWorldDay_;
-        game->world->SetTime(lastWorldTimeMs_);
+    if (hasTimeSample_) {
+        RestoreClock(game);
     }
 }
 
@@ -134,18 +143,43 @@ void DarkRest::OnGetKeyboardState(BYTE* diKeys) {
     clearKey(game_->controls.button_use_2);
 }
 
-void DarkRest::BlockTimeSkip(cube::Game* game, cube::Creature* player) {
-    if (!game || !game->world || !player) return;
-
-    const int day = game->world->state.day;
-    const float timeMs = game->world->GetTime();
-
-    if (!IsDarkRace(player->entity_data.race)) {
-        hasTimeSample_ = true;
-        lastWorldDay_ = day;
-        lastWorldTimeMs_ = timeMs;
-        return;
+bool DarkRest::DarkPlayerSleeping(cube::World* world, cube::Creature* local) const {
+    if (local && IsDarkRace(local->entity_data.race) && IsSleeping(local)) {
+        return true;
     }
+    if (!world) return false;
+
+    for (cube::Creature* creature : world->creatures) {
+        if (!creature || creature == local) continue;
+        // Remote players live in the creature list. Only they can start a shared sleep skip.
+        if (!IsPlayer(creature) || !IsDarkRace(creature->entity_data.race)) continue;
+        if (IsSleeping(creature)) return true;
+    }
+    return false;
+}
+
+void DarkRest::RestoreClock(cube::Game* game) const {
+    if (!game) return;
+    WriteClock(game->world, lastWorldDay_, lastWorldTimeMs_);
+    // Host world is the clock other players receive. The displayed world is often a copy.
+    if (game->host.running) {
+        WriteClock(&game->host.world, lastWorldDay_, lastWorldTimeMs_);
+    }
+}
+
+void DarkRest::BlockTimeSkip(cube::Game* game, cube::Creature* player) {
+    if (!game || !player) return;
+
+    cube::World* displayed = game->world;
+    cube::World* simulated = game->host.running ? &game->host.world : nullptr;
+    cube::World* sampleFrom = simulated ? simulated : displayed;
+    if (!sampleFrom) return;
+
+    const int day = sampleFrom->state.day;
+    const float timeMs = sampleFrom->GetTime();
+
+    const bool darkSleeping = DarkPlayerSleeping(displayed, player)
+        || (simulated && simulated != displayed && DarkPlayerSleeping(simulated, player));
 
     if (!hasTimeSample_) {
         hasTimeSample_ = true;
@@ -154,15 +188,24 @@ void DarkRest::BlockTimeSkip(cube::Game* game, cube::Creature* player) {
         return;
     }
 
-    if (IsSleeping(player)) {
-        // Cancel the sleep pose and rewind time to the sample from before lying down.
-        player->animation_state.current_animation_state_id = 0;
-        player->animation_state.current_animation_state_timer = 0;
-        game->world->state.day = lastWorldDay_;
-        game->world->SetTime(lastWorldTimeMs_);
+    // Sleep speeds the simulation, then writes that total when the pose ends.
+    // Adopting the clock on that frame is the skip. A displayed-world-only rewind
+    // freezes this client while the host clock (and the other player) keep running.
+    if (!darkSleeping && holdFrames_ <= 0) {
+        lastWorldDay_ = day;
+        lastWorldTimeMs_ = timeMs;
         return;
     }
 
-    lastWorldDay_ = day;
-    lastWorldTimeMs_ = timeMs;
+    if (darkSleeping) {
+        holdFrames_ = kHoldAfterSleepFrames;
+        if (IsDarkRace(player->entity_data.race) && IsSleeping(player)) {
+            player->animation_state.current_animation_state_id = 0;
+            player->animation_state.current_animation_state_timer = 0;
+        }
+    } else {
+        --holdFrames_;
+    }
+
+    RestoreClock(game);
 }
