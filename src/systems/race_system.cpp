@@ -9,6 +9,7 @@
 #include "../mechanics/racial_stats.h"
 #include "../mechanics/stamina_cost.h"
 #include "../mechanics/swim_boost.h"
+#include "../mechanics/vampire_flight_jump.h"
 #include <cstring>
 
 void RaceSystem::ResetMechanicState() {
@@ -17,6 +18,7 @@ void RaceSystem::ResetMechanicState() {
     elfManaOnHit.Reset();
     bloodlust.Reset();
     darkTime.Reset();
+    VampireFlightJump::Reset();
 }
 
 void RaceSystem::OnNoLocalPlayer(cube::Game* game) {
@@ -67,6 +69,7 @@ void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     lifesteal.Update(game, player);
     bloodlust.Update(game, player);
     elfManaOnHit.Update(game, player);
+    VampireFlightJump::Update(game, player);
 }
 
 void RaceSystem::ClearSessionChat(cube::Game* game) {
@@ -107,6 +110,7 @@ void RaceSystem::SyncChatVisual(cube::Game* game) {
 
 void RaceSystem::OnGetKeyboardState(BYTE* diKeys) {
     darkRest.OnGetKeyboardState(diKeys);
+    VampireFlightJump::OnKeyboard(diKeys);
 }
 
 void RaceSystem::OnHPCalculated(cube::Creature* creature, float* hp) {

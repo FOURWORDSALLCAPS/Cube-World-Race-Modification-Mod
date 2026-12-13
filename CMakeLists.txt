@@ -23,6 +23,7 @@ add_library(RaceModificationMod-v0.0.1 SHARED
 "src/mechanics/vampire_bloodlust.cpp"
 "src/mechanics/elf_mana_on_hit.h"
 "src/mechanics/elf_mana_on_hit.cpp"
+"src/mechanics/vampire_flight_jump.h"
 "src/mechanics/appearance.h"
 "src/mechanics/appearance.cpp"
 "src/mechanics/swim_boost.h"

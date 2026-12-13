@@ -1,6 +1,7 @@
 #pragma once
 #include "cwsdk.h"
 #include "../hooks.h"
+#include "../mechanics/vampire_flight_jump.h"
 
 // Filled every frame by RaceSystem while the local player is swimming with a race bonus.
 // g_swimMult == 1.0 means "do not change movement".
@@ -10,6 +11,8 @@ extern float g_swimMult;
 // Scale one axis of the position delta the game just computed.
 // delta is fixed-point (world units * 65536). axis: 0 = X, 1 = Y, 2 = Z.
 extern "C" int64_t ScaleSwimMovementDelta(cube::Creature* creature, int64_t delta, int64_t axis) {
+    // Same site integrates flight and the spec flip. Scale the flip's upward kick first.
+    delta = VampireFlightJump::ClampUpDelta(creature, delta, axis);
     if (!creature || creature != g_swimPlayer || g_swimMult == 1.0f) {
         return delta;
     }

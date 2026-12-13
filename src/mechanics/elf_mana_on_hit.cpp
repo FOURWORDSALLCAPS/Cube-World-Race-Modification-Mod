@@ -7,7 +7,7 @@
 
 namespace {
 
-constexpr float kManaRatio = 0.015f;
+constexpr float kManaRatio = 0.0075f;
 
 } // namespace
 
