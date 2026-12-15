@@ -7,7 +7,6 @@ enum class Feature {
     DarkRest,
     VampireLifesteal,
     VampireBloodlust,
-    ElfManaOnHit,
     DwarfLamp,
     DwarfGold,
     SwimSpeed,

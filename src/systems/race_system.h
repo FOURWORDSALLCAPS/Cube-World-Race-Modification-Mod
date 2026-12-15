@@ -2,7 +2,6 @@
 #include "../../CWSDK/cwsdk.h"
 #include "../mechanics/dark_rest.h"
 #include "../mechanics/dark_time.h"
-#include "../mechanics/elf_mana_on_hit.h"
 #include "../mechanics/vampire_bloodlust.h"
 #include "../mechanics/vampire_lifesteal.h"
 #include <cstdint>
@@ -24,7 +23,6 @@ private:
     DarkTime darkTime;
     VampireLifesteal lifesteal;
     VampireBloodlust bloodlust;
-    ElfManaOnHit elfManaOnHit;
 
     void ClearSessionChat(cube::Game* game);
     void SyncChatVisual(cube::Game* game);

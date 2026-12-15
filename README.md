@@ -22,7 +22,7 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 |------|---------|-----------|
 | **Human** | +10% Max HP, +20% Stamina Regeneration | — |
 | **Elf (Mage)** | +30% Spell Power, +50% Mana Generation | — |
-| **Elf (Other)** | 0.75% mana restore from physical melee hits | -15% Max HP |
+| **Elf (Other)** | — | -15% Max HP |
 | **Dwarf** | +30% Armor, +150% Lamp diameter, 20% chance doubled coin drops | -20% Attack Speed |
 | **Ork** | +40% Attack Power, +30% Max HP, +50% Size, half climb/roll/dive stamina cost | -30% Stamina Regeneration, -20% Attack Speed |
 | **Goblin** | +30% Attack Speed, -30% Size | -50% Max HP, -20% Attack Power, -20% Armor |
@@ -44,7 +44,6 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 - **Vampire** in the air drops faster while the walk key (Ctrl) is held (`kDescendBlocks`). On the ground that key still walks.
 - **Vampire Bloodlust** (session-only): thirst rises over ~1 in-game day without kills (up to −40% Max HP and −20% Attack Power). Finishing blows by the player ease thirst (−0.25 each; town NPCs / other players do not count). Chat shows thirst % every 10% and on feed. Resets on logout / race change.
 - **Chat** is session-wide; leaving a world to the menu / character select clears the chat log so previous notices do not stick on the next character.
-- **Elf (non-Mage)** restores mana for 0.75% of damage dealt by the same physical melee hits (replaces Mana Generation; Mage keeps Spell Power + Mana Gen instead).
 - **Dwarf** lamp diameter is ×2.5 via hook on the diameter formula (`sub` at RVA `0x5F6E0`); result is stored at Creature `+0x198` each tick (UI radius = diameter/2).
 - **Dwarf** has a 20% chance to double **coin** value on creature loot drops (DropLoot RVA `0x2A6860`, coin imm at `0x2A7602+4`); gear and other loot are unchanged.
 
@@ -65,7 +64,6 @@ Deleting the ini, or leaving a line as `on`, turns that mechanic back on. Values
 - `dark_rest` — Undead and Vampire cannot sleep in a bed or skip time at an inn.
 - `vampire_lifesteal` — Vampire heals from melee hits, and a little from bows, crossbows, and boomerangs.
 - `vampire_bloodlust` — Vampire grows thirsty without kills and loses Max HP and Attack Power until they feed.
-- `elf_mana_on_hit` — Elves who are not Mages restore mana when a physical melee hit lands.
 - `dwarf_lamp` — Dwarf lamp light reaches farther.
 - `dwarf_gold` — Dwarf sometimes gets coin drops worth twice as much.
 - `swim_speed` — Lizardman and Frogman swim faster; boats are unchanged.

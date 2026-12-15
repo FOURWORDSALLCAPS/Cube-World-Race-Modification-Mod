@@ -3,13 +3,11 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <deque>
-#include <list>
 
 namespace OnHit {
 
 constexpr std::size_t kMaxRecentHitKeys = 64;
-// Hit type 0 = connected strike. Other values cover block / miss / absorb and should not restore.
+// Hit type 0 = connected strike. Other values cover block / miss / absorb and should not count.
 constexpr std::uint8_t kHitTypeNormal = 0;
 
 // The packet field is typed as int32, but some paths store a float in the same 4 bytes.
@@ -34,7 +32,7 @@ inline std::uint64_t MakeKey(const cube::ServerUpdates::SU_HitPacket& hit) {
     return h;
 }
 
-// Attacker for a hit packet. Local creature, id map, then the live list.
+// Attacker/target for a hit packet. Local creature, id map, then the live list.
 inline cube::Creature* FindCreature(cube::World* world, std::int64_t id) {
     if (!world || id == 0) {
         return nullptr;
@@ -53,28 +51,5 @@ inline cube::Creature* FindCreature(cube::World* world, std::int64_t id) {
     }
     return nullptr;
 }
-
-// 0 means this attacker does not gain mana.
-using RatioFor = float (*)(cube::Creature* attacker);
-
-// Called from the hit itself, before the hit list is cleared.
-// fromR15 / fromRsi are the two registers that have held the attacker here.
-void ApplySiphonFromHit(cube::Creature* victim, cube::Creature* fromR15, cube::Creature* fromRsi, float damage);
-void InitSiphonHook();
-// True when the hit hook just siphoned for this creature, so the later list walk must not add it again.
-bool RecentlyHooked(std::int64_t attackerId);
-
-// Walk newly appended hit packets whose attacker guid is `ownerId`.
-// The guest's body is updated from the guest, so mana written only on the
-// host's copy of that body never shows up for them. Each machine siphons for
-// its own player. `mirrorWorld` gets the same MP when it holds a second object.
-void ProcessManaList(
-    cube::World* hitWorld,
-    cube::World* mirrorWorld,
-    std::list<cube::ServerUpdates::SU_HitPacket>& hits,
-    std::size_t* cursor,
-    std::deque<std::uint64_t>& recentKeys,
-    RatioFor ratioFor,
-    std::int64_t ownerId);
 
 } // namespace OnHit

@@ -20,7 +20,6 @@ const KeyBinding kKeys[] = {
     { "dark_rest", Feature::DarkRest },
     { "vampire_lifesteal", Feature::VampireLifesteal },
     { "vampire_bloodlust", Feature::VampireBloodlust },
-    { "elf_mana_on_hit", Feature::ElfManaOnHit },
     { "dwarf_lamp", Feature::DwarfLamp },
     { "dwarf_gold", Feature::DwarfGold },
     { "swim_speed", Feature::SwimSpeed },

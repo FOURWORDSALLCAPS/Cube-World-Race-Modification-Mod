@@ -2,7 +2,6 @@
 #include "../config/feature_config.h"
 #include "../enums/classes.h"
 #include "../enums/races.h"
-#include "../hooks/on_combat_hit.h"
 #include "../hooks/on_dwarf_gold_drop.h"
 #include "../hooks/on_lamp_diameter.h"
 #include "../mechanics/appearance.h"
@@ -16,7 +15,6 @@
 void RaceSystem::ResetMechanicState() {
     darkRest.ResetTimeSample();
     lifesteal.Reset();
-    elfManaOnHit.Reset();
     bloodlust.Reset();
     darkTime.Reset();
     VampireFlightJump::Reset();
@@ -69,7 +67,6 @@ void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     darkTime.Update(game, player);
     lifesteal.Update(game, player);
     bloodlust.Update(game, player);
-    elfManaOnHit.Update(game, player);
     VampireFlightJump::Update(game, player);
 }
 
@@ -193,5 +190,4 @@ void RaceSystem::Initialize() {
     SwimBoost::Install();
     InitializeLampDiameterHook();
     InitializeDwarfGoldDropHook();
-    InitializeCombatHitHook();
 }

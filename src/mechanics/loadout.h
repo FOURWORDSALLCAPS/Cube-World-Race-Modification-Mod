@@ -76,8 +76,3 @@ inline VampireAttack VampireAttackFor(cube::Creature* player) {
     // Nothing equipped: fists, same as a melee connect.
     return VampireAttack::Melee;
 }
-
-// Elf mana-on-hit stays melee-only. Bows and staves do not qualify; fists do.
-inline bool IsPhysicalMeleeLoadout(cube::Creature* player) {
-    return VampireAttackFor(player) == VampireAttack::Melee;
-}
