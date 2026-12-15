@@ -2,6 +2,7 @@
 #include "../config/feature_config.h"
 #include "../enums/classes.h"
 #include "../enums/races.h"
+#include "../hooks/on_combat_hit.h"
 #include "../hooks/on_dwarf_gold_drop.h"
 #include "../hooks/on_lamp_diameter.h"
 #include "../mechanics/appearance.h"
@@ -118,10 +119,9 @@ void RaceSystem::OnHPCalculated(cube::Creature* creature, float* hp) {
         return;
     }
     *hp *= RacialStats::Hp(creature->entity_data.race, creature->entity_data.classType);
-    // Thirst is tracked only for the local Vampire — do not apply it to other players.
-    if (FeatureConfig::Instance().Enabled(Feature::VampireBloodlust)
-        && tickPlayer && creature == tickPlayer && IsVampire(creature->entity_data.race)) {
-        *hp *= bloodlust.HpMult();
+    // Thirst is per vampire, including the other player when this process is the host.
+    if (FeatureConfig::Instance().Enabled(Feature::VampireBloodlust)) {
+        *hp *= bloodlust.HpMultFor(creature);
     }
 }
 
@@ -139,9 +139,8 @@ void RaceSystem::OnAttackPowerCalculated(cube::Creature* creature, float* power)
     if (FeatureConfig::Instance().Enabled(Feature::DarkTime) && IsDarkRace(creature->entity_data.race)) {
         *power *= darkTime.CombatMult();
     }
-    if (FeatureConfig::Instance().Enabled(Feature::VampireBloodlust)
-        && tickPlayer && creature == tickPlayer && IsVampire(creature->entity_data.race)) {
-        *power *= bloodlust.ApMult();
+    if (FeatureConfig::Instance().Enabled(Feature::VampireBloodlust)) {
+        *power *= bloodlust.ApMultFor(creature);
     }
 }
 
@@ -194,4 +193,5 @@ void RaceSystem::Initialize() {
     SwimBoost::Install();
     InitializeLampDiameterHook();
     InitializeDwarfGoldDropHook();
+    InitializeCombatHitHook();
 }

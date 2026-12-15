@@ -57,13 +57,14 @@ void DarkTime::Update(cube::Game* game, cube::Creature* player) {
     if (!game || !player) {
         return;
     }
-    if (!IsDarkRace(player->entity_data.race) || !game->world) {
-        combatMult_ = 1.f;
-        phase_ = Phase::Unknown;
+    // One scale for every dark-race creature this process simulates.
+    // Zeroing it when the local player is human dropped the other player's night bonus.
+    cube::World* clock = game->host.running ? &game->host.world : game->world;
+    if (!clock) {
         return;
     }
 
-    int hour = static_cast<int>(game->world->GetTime() / kMsPerHour);
+    int hour = static_cast<int>(clock->GetTime() / kMsPerHour);
     if (hour < 0) {
         hour = 0;
     } else if (hour > 23) {
@@ -84,6 +85,10 @@ void DarkTime::Update(cube::Game* game, cube::Creature* player) {
     }
 
     combatMult_ = mult;
+    if (!IsDarkRace(player->entity_data.race)) {
+        phase_ = phase;
+        return;
+    }
     if (phase != phase_) {
         phase_ = phase;
         Notify(game, phase);

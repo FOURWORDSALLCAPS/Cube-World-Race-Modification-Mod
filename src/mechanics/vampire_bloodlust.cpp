@@ -52,27 +52,43 @@ float WorldAbsMs(cube::World* world) {
 } // namespace
 
 void VampireBloodlust::Reset() {
-    thirst_ = 0.f;
-    hasAbsSample_ = false;
-    lastAbsMs_ = 0.f;
+    records_.clear();
     hostCursor_ = 0;
     clientCursor_ = 0;
     recentHitKeys_.clear();
     recentKillGuids_.clear();
-    lastReportedDecile_ = 0;
-    chatHalf_ = false;
-    chatHigh_ = false;
-    chatFull_ = false;
 }
 
-float VampireBloodlust::HpMult() const {
-    const float mult = 1.f - thirst_ * kHpPenalty;
+float VampireBloodlust::HpMultFrom(float thirst) {
+    const float mult = 1.f - thirst * kHpPenalty;
     return (mult > kMultFloor) ? mult : kMultFloor;
 }
 
-float VampireBloodlust::ApMult() const {
-    const float mult = 1.f - thirst_ * kApPenalty;
+float VampireBloodlust::ApMultFrom(float thirst) {
+    const float mult = 1.f - thirst * kApPenalty;
     return (mult > kMultFloor) ? mult : kMultFloor;
+}
+
+float VampireBloodlust::HpMultFor(cube::Creature* creature) const {
+    if (!creature || !IsVampire(creature->entity_data.race)) {
+        return 1.f;
+    }
+    auto it = records_.find(creature->id);
+    if (it == records_.end()) {
+        return 1.f;
+    }
+    return HpMultFrom(it->second.thirst);
+}
+
+float VampireBloodlust::ApMultFor(cube::Creature* creature) const {
+    if (!creature || !IsVampire(creature->entity_data.race)) {
+        return 1.f;
+    }
+    auto it = records_.find(creature->id);
+    if (it == records_.end()) {
+        return 1.f;
+    }
+    return ApMultFrom(it->second.thirst);
 }
 
 bool VampireBloodlust::IsFeedTarget(cube::Creature* target) const {
@@ -88,7 +104,7 @@ bool VampireBloodlust::IsFeedTarget(cube::Creature* target) const {
     return true;
 }
 
-void VampireBloodlust::NotifyFeed(cube::Game* game, float thirstBefore) {
+void VampireBloodlust::NotifyFeed(cube::Game* game, const Record& record, float thirstBefore) {
     if (!game || !game->gui.chat_widget) {
         return;
     }
@@ -98,22 +114,22 @@ void VampireBloodlust::NotifyFeed(cube::Game* game, float thirstBefore) {
         sizeof(buf) / sizeof(buf[0]),
         L"Thirst eases: %d%% -> %d%%",
         ThirstPercent(thirstBefore),
-        ThirstPercent(thirst_));
+        ThirstPercent(record.thirst));
     game->PrintMessage(buf, 180, 40, 40);
 }
 
-void VampireBloodlust::SyncDecileAfterFeed() {
-    lastReportedDecile_ = ThirstDecile(thirst_);
+void VampireBloodlust::SyncDecileAfterFeed(Record& record) {
+    record.lastReportedDecile = ThirstDecile(record.thirst);
 }
 
-void VampireBloodlust::NotifyDeciles(cube::Game* game) {
+void VampireBloodlust::NotifyDeciles(cube::Game* game, Record& record) {
     if (!game || !game->gui.chat_widget) {
         return;
     }
-    const int decile = ThirstDecile(thirst_);
-    while (lastReportedDecile_ < decile) {
-        ++lastReportedDecile_;
-        if (lastReportedDecile_ < 1) {
+    const int decile = ThirstDecile(record.thirst);
+    while (record.lastReportedDecile < decile) {
+        ++record.lastReportedDecile;
+        if (record.lastReportedDecile < 1) {
             continue;
         }
         wchar_t buf[64];
@@ -121,61 +137,78 @@ void VampireBloodlust::NotifyDeciles(cube::Game* game) {
             buf,
             sizeof(buf) / sizeof(buf[0]),
             L"Thirst: %d%%",
-            lastReportedDecile_ * 10);
+            record.lastReportedDecile * 10);
         game->PrintMessage(buf, 160, 70, 70);
     }
 }
 
-void VampireBloodlust::NotifyThresholds(cube::Game* game) {
+void VampireBloodlust::NotifyThresholds(cube::Game* game, Record& record) {
     if (!game || !game->gui.chat_widget) {
         return;
     }
-    if (!chatHalf_ && thirst_ >= kChatHalf) {
+    if (!record.chatHalf && record.thirst >= kChatHalf) {
         game->PrintMessage(L"A dull hunger stirs in your veins.", 160, 60, 60);
-        chatHalf_ = true;
+        record.chatHalf = true;
     }
-    if (!chatHigh_ && thirst_ >= kChatHigh) {
+    if (!record.chatHigh && record.thirst >= kChatHigh) {
         game->PrintMessage(L"Bloodlust gnaws at your strength.", 180, 40, 40);
-        chatHigh_ = true;
+        record.chatHigh = true;
     }
-    if (!chatFull_ && thirst_ >= kChatFull) {
+    if (!record.chatFull && record.thirst >= kChatFull) {
         game->PrintMessage(L"You are parched. Hunt, or weaken.", 200, 30, 30);
-        chatFull_ = true;
+        record.chatFull = true;
     }
 }
 
-void VampireBloodlust::AdvanceThirst(cube::Game* game) {
-    if (!game || !game->world) {
+void VampireBloodlust::NoteVampires(cube::Creature* local, cube::World* world) {
+    auto note = [this](cube::Creature* creature) {
+        if (!creature || !IsPlayer(creature) || !IsVampire(creature->entity_data.race)) {
+            return;
+        }
+        records_.emplace(creature->id, Record{});
+    };
+    note(local);
+    if (!world) {
         return;
     }
+    note(world->local_creature);
+    for (cube::Creature* creature : world->creatures) {
+        note(creature);
+    }
+}
 
-    const float absNow = WorldAbsMs(game->world);
-    if (!hasAbsSample_) {
-        hasAbsSample_ = true;
-        lastAbsMs_ = absNow;
+void VampireBloodlust::AdvanceAll(cube::World* clockWorld) {
+    if (!clockWorld) {
         return;
     }
-
-    // Sleep/inn rewind can make abs time jump backward; ignore negative dt so thirst does not spike.
-    const float dt = absNow - lastAbsMs_;
-    lastAbsMs_ = absNow;
-    if (!(dt > 0.f)) {
-        return;
-    }
-
-    thirst_ += dt / kFullMs;
-    if (thirst_ > 1.f) {
-        thirst_ = 1.f;
+    const float absNow = WorldAbsMs(clockWorld);
+    for (auto& entry : records_) {
+        Record& record = entry.second;
+        if (!record.hasAbsSample) {
+            record.hasAbsSample = true;
+            record.lastAbsMs = absNow;
+            continue;
+        }
+        // Sleep/inn rewind can make abs time jump backward; ignore negative dt so thirst does not spike.
+        const float dt = absNow - record.lastAbsMs;
+        record.lastAbsMs = absNow;
+        if (!(dt > 0.f)) {
+            continue;
+        }
+        record.thirst += dt / kFullMs;
+        if (record.thirst > 1.f) {
+            record.thirst = 1.f;
+        }
     }
 }
 
 void VampireBloodlust::ProcessKillList(
     cube::Game* game,
-    cube::Creature* player,
     cube::World* world,
     std::list<cube::ServerUpdates::SU_HitPacket>& hits,
-    std::size_t* cursor) {
-    if (!game || !player || !world || !cursor) {
+    std::size_t* cursor,
+    std::int64_t localId) {
+    if (!game || !world || !cursor) {
         return;
     }
 
@@ -190,10 +223,7 @@ void VampireBloodlust::ProcessKillList(
             continue;
         }
 
-        if (hit.damage_from_guid != player->id) {
-            continue;
-        }
-        if (hit.damage_to_guid == 0 || hit.damage_to_guid == player->id) {
+        if (hit.damage_to_guid == 0) {
             continue;
         }
         if (hit.some_hit_type_byte != OnHit::kHitTypeNormal) {
@@ -202,6 +232,14 @@ void VampireBloodlust::ProcessKillList(
 
         const float damage = OnHit::PacketDamage(hit);
         if (!(damage > 0.f)) {
+            continue;
+        }
+
+        cube::Creature* attacker = OnHit::FindCreature(world, hit.damage_from_guid);
+        if (!attacker || !IsPlayer(attacker) || !IsVampire(attacker->entity_data.race)) {
+            continue;
+        }
+        if (hit.damage_to_guid == attacker->id) {
             continue;
         }
 
@@ -222,11 +260,7 @@ void VampireBloodlust::ProcessKillList(
         }
 
         // Guid gone from the map is usually unload/despawn, not a confirmed finishing blow.
-        auto it = world->id_to_creature_map.find(static_cast<uint64_t>(hit.damage_to_guid));
-        if (it == world->id_to_creature_map.end()) {
-            continue;
-        }
-        cube::Creature* target = it->second;
+        cube::Creature* target = OnHit::FindCreature(world, hit.damage_to_guid);
         if (!target || !(target->entity_data.HP <= 0.f)) {
             continue;
         }
@@ -250,65 +284,107 @@ void VampireBloodlust::ProcessKillList(
             recentKillGuids_.pop_front();
         }
 
-        const float thirstBefore = thirst_;
-        thirst_ -= kKillRelief;
-        if (thirst_ < 0.f) {
-            thirst_ = 0.f;
+        Record& record = records_[attacker->id];
+        const float thirstBefore = record.thirst;
+        record.thirst -= kKillRelief;
+        if (record.thirst < 0.f) {
+            record.thirst = 0.f;
         }
         // A kill at 0% still matches a corpse, but the chat line would read "0% -> 0%".
-        if (!(thirst_ < thirstBefore)) {
+        if (!(record.thirst < thirstBefore)) {
             continue;
         }
         // Feeding below a flavor threshold should allow that line again on the next climb.
-        if (thirst_ < kChatHalf) {
-            chatHalf_ = false;
+        if (record.thirst < kChatHalf) {
+            record.chatHalf = false;
         }
-        if (thirst_ < kChatHigh) {
-            chatHigh_ = false;
+        if (record.thirst < kChatHigh) {
+            record.chatHigh = false;
         }
-        if (thirst_ < kChatFull) {
-            chatFull_ = false;
+        if (record.thirst < kChatFull) {
+            record.chatFull = false;
         }
-        SyncDecileAfterFeed();
-        if (ThirstPercent(thirstBefore) != ThirstPercent(thirst_)) {
-            NotifyFeed(game, thirstBefore);
+        SyncDecileAfterFeed(record);
+        // The host also feeds remote vampires. Only the local player should see the line.
+        if (attacker->id == localId && ThirstPercent(thirstBefore) != ThirstPercent(record.thirst)) {
+            NotifyFeed(game, record, thirstBefore);
         }
     }
 
     *cursor = size;
 }
 
+void VampireBloodlust::ClampCreature(cube::Creature* creature) {
+    if (!creature || records_.find(creature->id) == records_.end()) {
+        return;
+    }
+    // Thirst can lower GetMaxHP(); without a clamp current HP stays above the new max.
+    const float maxHp = creature->GetMaxHP();
+    if (creature->entity_data.HP > maxHp) {
+        creature->entity_data.HP = maxHp;
+    }
+}
+
+void VampireBloodlust::ClampWorld(cube::World* world) {
+    if (!world) {
+        return;
+    }
+    ClampCreature(world->local_creature);
+    for (cube::Creature* creature : world->creatures) {
+        if (creature && IsPlayer(creature) && IsVampire(creature->entity_data.race)) {
+            ClampCreature(creature);
+        }
+    }
+}
+
 void VampireBloodlust::Update(cube::Game* game, cube::Creature* player) {
     if (!FeatureConfig::Instance().Enabled(Feature::VampireBloodlust)) {
         return;
     }
-    if (!game || !player || !IsVampire(player->entity_data.race)) {
+    if (!game || !player) {
         return;
     }
 
-    AdvanceThirst(game);
+    // Host clock is the one other players share. A guest still tracks thirst for its own bar.
+    const bool authority = game->host.running;
+    cube::World* clockWorld = authority ? &game->host.world : game->world;
+    cube::World* displayed = game->world;
 
-    ProcessKillList(
-        game,
-        player,
-        &game->host.world,
-        game->host.world.server_updates.hit_packet_list,
-        &hostCursor_);
-    if (game->world) {
+    NoteVampires(player, displayed);
+    if (authority && clockWorld && clockWorld != displayed) {
+        NoteVampires(nullptr, clockWorld);
+    }
+    AdvanceAll(clockWorld);
+
+    if (clockWorld) {
         ProcessKillList(
             game,
-            player,
-            game->world,
-            game->world->server_updates.hit_packet_list,
-            &clientCursor_);
+            clockWorld,
+            clockWorld->server_updates.hit_packet_list,
+            &hostCursor_,
+            player->id);
+    }
+    if (displayed && displayed != clockWorld) {
+        ProcessKillList(
+            game,
+            displayed,
+            displayed->server_updates.hit_packet_list,
+            &clientCursor_,
+            player->id);
     }
 
-    // Thirst can lower GetMaxHP(); without a clamp current HP stays above the new max.
-    const float maxHp = player->GetMaxHP();
-    if (player->entity_data.HP > maxHp) {
-        player->entity_data.HP = maxHp;
+    if (authority) {
+        ClampWorld(clockWorld);
+        if (displayed && displayed != clockWorld) {
+            ClampWorld(displayed);
+        }
+    } else if (IsVampire(player->entity_data.race)) {
+        ClampCreature(player);
     }
 
-    NotifyDeciles(game);
-    NotifyThresholds(game);
+    auto local = records_.find(player->id);
+    if (local != records_.end() && IsVampire(player->entity_data.race)) {
+        NotifyDeciles(game, local->second);
+        NotifyThresholds(game, local->second);
+    }
 }
