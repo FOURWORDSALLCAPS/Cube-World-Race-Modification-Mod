@@ -5,7 +5,6 @@
 
 #define CUBE_EXE_NAME "cubeworld.exe"
 
-// Small helpers for finding the game module and writing into its memory.
 class MemoryHelper
 {
 public:
@@ -28,7 +27,7 @@ public:
 		return (uint64_t)cube_info.lpBaseOfDll;
 	}
 
-	// Copy raw bytes over executable memory (temporarily make the page writable).
+	// Temporarily make the page writable, then restore protection.
 	static void PatchMemory(void* dst, void* src, uint64_t size)
 	{
 		DWORD OldProtection;
@@ -39,7 +38,6 @@ public:
 		}
 	}
 
-	// Overwrite a typed value (e.g. a float constant the game reads every frame).
 	template<class T>
 	static void PatchMemory(void* dst, T src)
 	{

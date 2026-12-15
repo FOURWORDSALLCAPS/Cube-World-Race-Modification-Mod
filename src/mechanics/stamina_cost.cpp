@@ -6,7 +6,6 @@
 
 namespace {
 
-// Ork pays half for climb, roll, and dive. Every other race keeps the vanilla cost.
 float OrkHalf(unsigned int race) {
     switch ((Race)race) {
     case Race::ORK:

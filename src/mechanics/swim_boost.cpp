@@ -9,7 +9,6 @@ float g_swimMult = 1.0f;
 namespace {
 
 float SpeedMult(unsigned int race) {
-    // Female playable ids are male id + 1 — include both.
     switch ((Race)race) {
     case Race::LIZARDMAN:
     case (Race)((unsigned int)Race::LIZARDMAN + 1):

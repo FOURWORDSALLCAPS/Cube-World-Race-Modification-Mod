@@ -8,7 +8,6 @@
 extern cube::Creature* g_swimPlayer;
 extern float g_swimMult;
 
-// Scale one axis of the position delta the game just computed.
 // delta is fixed-point (world units * 65536). axis: 0 = X, 1 = Y, 2 = Z.
 extern "C" int64_t ScaleSwimMovementDelta(cube::Creature* creature, int64_t delta, int64_t axis) {
     // Same site integrates flight and the spec flip. Scale the flip's upward kick first.

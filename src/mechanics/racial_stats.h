@@ -1,8 +1,7 @@
 #pragma once
 #include <cstdint>
 
-// Hardcoded race multipliers. Not gated by the ini — turning a mechanic off
-// leaves these bonuses and penalties in place.
+// Always on. Ini flags do not gate these multipliers.
 namespace RacialStats {
 
 float Hp(unsigned int race, unsigned char classType);

@@ -8,7 +8,6 @@
 namespace {
 
 constexpr float kMsPerDay = 86400000.f;
-// World-time span to fill thirst from 0 to 1.
 constexpr float kFullMs = kMsPerDay;
 constexpr float kKillRelief = 0.25f;
 constexpr float kHpPenalty = 0.4f;

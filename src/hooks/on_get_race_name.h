@@ -11,7 +11,6 @@ extern "C" void OnGetCreatureRaceName(void* stringBuilder, cube::Creature * crea
 
     const char* name = g_RaceExpansionSystem->GetRaceName(creature->entity_data.race);
     if (name) {
-        // Game helper: append C-string to the UI string builder.
         ((void (*)(void*, const char*))CWOffset(0x6D8E0))(stringBuilder, name);
     }
 }
@@ -37,7 +36,6 @@ extern "C" void OnGetMenuRaceName(void* stringBuilder, int menuIndex) {
     const char* name = g_RaceExpansionSystem->GetRaceName(raceID);
     if (name) {
         std::wstring wname(name, name + strlen(name));
-        // Game helper: append wide string to the menu string builder.
         ((void (*)(void*, const wchar_t*))CWOffset(0x486B0))(stringBuilder, wname.c_str());
     }
 }
@@ -71,11 +69,9 @@ __attribute__((naked)) void ASMOnGetMenuRaceName() {
 }
 
 void InitializeRaceNameHooks() {
-    // Creature name lookup → our label writer, then back into vanilla code.
     WriteFarJMP(CWOffset(0x26F548), (void*)&ASMOnGetCreatureRaceName);
     ASMOnGetCreatureRaceName_jmpback = CWOffset(0x26F5A4);
 
-    // Character-creation race label → same idea for the menu.
     WriteFarJMP(CWOffset(0x271144), (void*)&ASMOnGetMenuRaceName);
     ASMOnGetMenuRaceName_jmpback = CWOffset(0x2711A5);
 }

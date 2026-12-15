@@ -6,8 +6,7 @@
 #include <list>
 #include <map>
 
-// Session-only thirst, one record per vampire player. Must not share the sleep/inn rewind cache.
-// The host keeps a record for every vampire it simulates; chat is only for the local one.
+// Session thirst per vampire id. Host tracks every vampire it simulates; chat is local-only.
 class VampireBloodlust {
 public:
     void Reset();
@@ -45,7 +44,6 @@ private:
     static float ApMultFrom(float thirst);
 
     std::map<std::int64_t, Record> records_;
-    // Separate hit cursors from lifesteal so this walk does not skip finishing blows.
     std::size_t hostCursor_ = 0;
     std::size_t clientCursor_ = 0;
     std::deque<std::uint64_t> recentHitKeys_;

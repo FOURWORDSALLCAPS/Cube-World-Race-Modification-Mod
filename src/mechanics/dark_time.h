@@ -1,7 +1,6 @@
 #pragma once
 #include "../../CWSDK/cwsdk.h"
 
-// Day/night combat scale for dark races. Phase chat fires only while the mechanic is on.
 class DarkTime {
 public:
     void Reset();

@@ -8,7 +8,6 @@ float Hp(unsigned int race, unsigned char classType) {
     switch ((Race)race) {
     case Race::ELF:
     case (Race)((unsigned int)Race::ELF + 1):
-        // Mage keeps full HP; other classes take the elf Max HP penalty.
         return (classType == (unsigned char)Class::MAGE) ? 1.0f : 0.85f;
     case Race::HUMAN:
     case (Race)((unsigned int)Race::HUMAN + 1):
@@ -121,7 +120,6 @@ float ManaGen(unsigned int race, unsigned char classType) {
     switch ((Race)race) {
     case Race::ELF:
     case (Race)((unsigned int)Race::ELF + 1):
-        // Mage-only Mana Gen bonus. Other elf classes stay at the base rate.
         return (classType == (unsigned char)Class::MAGE) ? 1.5f : 1.0f;
     default:
         return 1.0f;

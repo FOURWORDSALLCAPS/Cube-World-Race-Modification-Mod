@@ -21,7 +21,6 @@ inline float PacketDamage(const cube::ServerUpdates::SU_HitPacket& hit) {
     return static_cast<float>(hit.damage_value);
 }
 
-// Hash attacker/target/damage/position so we can ignore duplicate packets in the queue.
 inline std::uint64_t MakeKey(const cube::ServerUpdates::SU_HitPacket& hit) {
     std::uint64_t h = static_cast<std::uint64_t>(hit.damage_from_guid);
     h ^= static_cast<std::uint64_t>(hit.damage_to_guid) * 0x9E3779B97F4A7C15ULL;
@@ -32,7 +31,6 @@ inline std::uint64_t MakeKey(const cube::ServerUpdates::SU_HitPacket& hit) {
     return h;
 }
 
-// Attacker/target for a hit packet. Local creature, id map, then the live list.
 inline cube::Creature* FindCreature(cube::World* world, std::int64_t id) {
     if (!world || id == 0) {
         return nullptr;

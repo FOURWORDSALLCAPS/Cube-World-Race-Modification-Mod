@@ -1,7 +1,6 @@
 #pragma once
 
-// Values stored in Creature.entity_data.classType for NPCs.
-// Player classes stay in 1–4; these share the same field on townsfolk / masters.
+// Same classType field as player classes 1–4; townsfolk / masters use these.
 enum class NpcClassType : unsigned char {
     ItemVendor = 128,
     WeaponVendor = 129,

@@ -113,7 +113,6 @@ void RaceSystem::OnHPCalculated(cube::Creature* creature, float* hp) {
         return;
     }
     *hp *= RacialStats::Hp(creature->entity_data.race, creature->entity_data.classType);
-    // Thirst is per vampire, including the other player when this process is the host.
     if (FeatureConfig::Instance().Enabled(Feature::VampireBloodlust)) {
         *hp *= bloodlust.HpMultFor(creature);
     }

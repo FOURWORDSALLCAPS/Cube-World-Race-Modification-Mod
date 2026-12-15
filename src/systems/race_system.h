@@ -30,7 +30,6 @@ private:
 
 public:
     void Update(cube::Game* game, cube::Creature* player);
-    // No local creature this tick (menu / character select) — clear session chat.
     void OnNoLocalPlayer(cube::Game* game);
     void OnGetKeyboardState(BYTE* diKeys);
 

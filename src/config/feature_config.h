@@ -2,7 +2,7 @@
 #include "feature.h"
 #include <string>
 
-// On/off switches loaded once at startup. A missing file or key leaves the mechanic on.
+// Missing file or key leaves the mechanic on.
 class FeatureConfig {
 public:
     static FeatureConfig& Instance();

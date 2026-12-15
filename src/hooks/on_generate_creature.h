@@ -40,7 +40,7 @@ __attribute__((naked)) void ASMOnGenerateCreature() {
         PREPARE_STACK
         "call OnGenerateCreatureHook \n"
         RESTORE_STACK
-        // Write chosen race id into the creature being generated.
+        // eax = race id → creature at [r12]
         "mov [r12], eax \n"
         POP_ALL
         DEREF_JMP(ASMOnGenerateCreature_jmpback)

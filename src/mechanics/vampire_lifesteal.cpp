@@ -7,8 +7,7 @@ namespace {
 constexpr float kFurySeconds = 8.f;
 constexpr float kFuryRefreshAt = 3.f;
 constexpr std::uint32_t kFuryRetryMs = 1000;
-// Combat distance, in blocks. Vertical is shorter so a mob on the next hill counts
-// and a bird far overhead does not.
+// Horizontal reach in blocks. Vertical band is shorter so overhead birds do not arm forever.
 constexpr int kThreatBlocks = 12;
 constexpr int kThreatVerticalBlocks = 8;
 constexpr std::uint32_t kThreatLingerMs = 3000;
@@ -26,7 +25,6 @@ bool IsVampireBody(cube::Creature* creature) {
     return IsVampire(creature->entity_data.race);
 }
 
-// Players stay at 0. Anything else is a creature this vampire can meet in the wild.
 bool IsThreat(cube::Creature* creature) {
     if (!creature) {
         return false;
@@ -104,7 +102,6 @@ bool ThreatIsFresh(std::int64_t id, bool threatenedNow) {
     return slot->tick != 0 && static_cast<std::uint32_t>(now - slot->tick) < kThreatLingerMs;
 }
 
-// True when a buff of this type is already on the creature. All copies get their timer topped up.
 bool RefreshFury(cube::Creature* creature) {
     bool found = false;
     for (cube::Creature::Buff& buff : creature->buffs) {

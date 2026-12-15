@@ -6,13 +6,13 @@
 
 namespace VampireFlightJump {
 
-// Share of the flip's upward speed that flight keeps. 1 = full launch, 0 = none.
+// Fraction of flip upward speed kept as flight (1 = full launch).
 constexpr float kFlipUpScale = 0.5f;
-// Frames after Shift+Space is released during which a fresh full kick is still cut to kFlipUpScale.
+// After Shift+Space release, keep cutting a fresh full kick to kFlipUpScale for this many frames.
 constexpr int kTailFrames = 20;
 // One integration step taller than this is an ability impulse, not flight climb.
 constexpr int64_t kSpikeUpDelta = static_cast<int64_t>(cube::DOTS_PER_BLOCK) * 2;
-// Blocks per movement step while walk/ctrl is held in the air. Raise to drop faster.
+// Descend step size while walk/ctrl is held in air (blocks per movement step).
 constexpr float kDescendBlocks = 0.015f;
 // A one-block ledge still counts as ground. The body center sits about a block above the
 // feet, and stepping up or down adds another block — forcing a drop inside that band
@@ -65,7 +65,6 @@ inline bool IsFlyingVampire(cube::Creature* player) {
     return IsVampirePlayer(player) && IsFlipJumpSpec(player);
 }
 
-// True when this column has a surface close enough to stand on or step onto.
 inline bool ColumnHasNearSurface(cube::Game* game, int64_t bx, int64_t by, int64_t bz, int64_t posZ, int64_t maxGap) {
     constexpr int kLookDown = 5;
     for (int i = 0; i <= kLookDown; ++i) {
@@ -185,7 +184,7 @@ inline void OnKeyboard(unsigned char* diKeys) {
     }
 }
 
-// Called from the position-step hook. axis 2 is Z. Returns the delta to apply.
+// Position-step hook: axis 2 is Z.
 inline int64_t ClampUpDelta(cube::Creature* creature, int64_t delta, int64_t axis) {
     State& state = FlightState();
     if (axis != 2 || creature != state.player || !IsVampirePlayer(creature)) {

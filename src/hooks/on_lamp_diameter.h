@@ -38,11 +38,9 @@ extern "C" float HookedGetLampDiameter(cube::Creature* creature) {
 
 __attribute__((naked)) void ASMOnLampDiameter() {
     asm(".intel_syntax noprefix \n"
-        // rcx already holds Creature* (game __fastcall).
         PREPARE_STACK
         "call HookedGetLampDiameter \n"
         RESTORE_STACK
-        // float return already in xmm0
         "ret \n"
         ".att_syntax \n");
 }

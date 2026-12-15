@@ -59,7 +59,6 @@ std::string Lower(std::string text) {
     return text;
 }
 
-// The ini sits next to this DLL (the Mods folder), not next to the game executable.
 std::wstring IniPathNextToThisDll() {
     HMODULE module = nullptr;
     if (!GetModuleHandleExW(

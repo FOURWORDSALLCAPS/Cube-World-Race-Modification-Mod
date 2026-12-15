@@ -1,8 +1,7 @@
 #pragma once
 #include "../../CWSDK/cwsdk.h"
 
-// Stops dark races from sleeping through the night in a bed.
-// Innkeeper night skip stays available.
+// Blocks bed sleep for dark races. Innkeeper night skip is left alone.
 class DarkRest {
 public:
     void Update(cube::Game* game, cube::Creature* player);
@@ -14,12 +13,10 @@ private:
     bool DarkPlayerSleeping(cube::World* world, cube::Creature* local) const;
     void RestoreClock(cube::Game* game) const;
 
-    // Last known day/time. If a dark-race character starts sleeping,
-    // we snap the clock back to this sample so the bed skip never sticks.
+    // Pre-sleep day/time. Snap back so the bed skip never sticks.
     bool hasTimeSample_ = false;
     int lastWorldDay_ = 0;
     float lastWorldTimeMs_ = 0.f;
-    // Frames left to keep the pre-sleep sample after the pose drops.
-    // The sped-up clock is written when they stand; sampling that write is the skip.
+    // Hold the sample after the pose ends; the sped-up clock is written on stand.
     int holdFrames_ = 0;
 };

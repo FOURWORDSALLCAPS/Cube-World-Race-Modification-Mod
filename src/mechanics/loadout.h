@@ -73,6 +73,5 @@ inline VampireAttack VampireAttackFor(cube::Creature* player) {
         return VampireAttack::None;
     }
 
-    // Nothing equipped: fists, same as a melee connect.
     return VampireAttack::Melee;
 }

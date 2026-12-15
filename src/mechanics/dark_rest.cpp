@@ -5,9 +5,8 @@
 
 namespace {
 
-// Animation id used while lying in a bed / bedroll. (Boat uses 64 — keep them distinct.)
+// Bed / bedroll pose. Boat uses 64 — keep them distinct.
 constexpr int kSleepAnimationStateId = 56;
-// The sleep skip is applied when the pose ends, sometimes a few frames later.
 constexpr int kHoldAfterSleepFrames = 20;
 
 void WriteClock(cube::World* world, int day, float timeMs) {
