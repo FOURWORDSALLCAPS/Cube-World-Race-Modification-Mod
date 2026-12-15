@@ -25,14 +25,29 @@ bool IsVampireBody(cube::Creature* creature) {
     return IsVampire(creature->entity_data.race);
 }
 
-bool IsThreat(cube::Creature* creature) {
+// hostility_type: 0 player, 1 hostile, 2 passive, 6 pet (MegaMod EntityBehaviour).
+constexpr char kHostilityHostile = 1;
+
+// Owner → live pet id (CWSDK pet_id; was raw +0x9D8 / CWTCore pet_guid).
+std::int64_t OwnedPetId(cube::Creature* owner) {
+    if (!owner) {
+        return 0;
+    }
+    return owner->pet_id;
+}
+
+bool IsThreat(cube::Creature* creature, std::int64_t ignorePetId) {
     if (!creature) {
         return false;
     }
     if (creature->entity_data.HP <= 0.f) {
         return false;
     }
-    return creature->entity_data.hostility_type != 0;
+    if (ignorePetId != 0 && creature->id == ignorePetId) {
+        return false;
+    }
+    // Pets / passive / town NPCs must not arm the leech buff.
+    return creature->entity_data.hostility_type == kHostilityHostile;
 }
 
 bool InThreatRange(const LongVector3& from, const LongVector3& to) {
@@ -53,11 +68,12 @@ bool WorldHasThreat(cube::World* world, cube::Creature* vampire) {
         return false;
     }
     const LongVector3& origin = vampire->entity_data.position;
+    const std::int64_t petId = OwnedPetId(vampire);
     auto consider = [&](cube::Creature* other) {
         if (!other || other == vampire || other->id == vampire->id) {
             return false;
         }
-        return IsThreat(other) && InThreatRange(origin, other->entity_data.position);
+        return IsThreat(other, petId) && InThreatRange(origin, other->entity_data.position);
     };
     if (consider(world->local_creature)) {
         return true;

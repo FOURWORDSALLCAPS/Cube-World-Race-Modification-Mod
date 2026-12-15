@@ -1,6 +1,5 @@
 #pragma once
 #include "../../CWSDK/cwsdk.h"
-#include "../cube/SaveData.h"
 #include <vector>
 
 struct CustomRaceEntry {

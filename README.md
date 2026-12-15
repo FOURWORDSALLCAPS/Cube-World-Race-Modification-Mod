@@ -9,7 +9,7 @@ Each race receives unique bonuses and penalties to their stats.
 
 The DLL alone is the full mod. Every mechanic is on. You do not need an extra file to play.
 
-1. Install [Cube World Mod Launcher](https://github.com/ChrisMiuchiz/Cube-World-Mod-Launcher)
+1. Install [Cube World Mod Launcher `1.0.0-1_7_3`](https://github.com/gijsgroenewegen/Cube-World-Mod-Launcher/releases/tag/1.0.0-1_7_3) (`CubeModLoader.fip` next to `cubeworld.exe`)
 2. Download `RaceModificationMod.dll` from [releases](https://github.com/FOURWORDSALLCAPS/Cube-World-Race-Modification-Mod/releases)
 3. Place the `.dll` in the `Mods` folder
 4. Launch the game

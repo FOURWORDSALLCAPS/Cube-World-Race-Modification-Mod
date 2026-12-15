@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Toolchain: CWSDK **7.3** ([gijsgroenewegen/CWSDK](https://github.com/gijsgroenewegen/CWSDK) `@4709b77`) and Mod Launcher **`1.0.0-1_7_3`** (replace older `CubeModLoader.fip`)
 - Optional `RaceModificationMod.ini` beside the DLL. The release file has every mechanic `on`; a missing file does the same. Set a line to `off` and restart to disable that mechanic
 - Lizardman / Frogman swim speed (movement hook `0x2BE3F2`, water blocks, boat gated by `anim_id == 64`)
 - Undead / Vampire: block bed sleep (`anim_id == 56`) on the host clock as well as the local view, including another player's bed, and keep that clock through the wake frame. Innkeeper night skip is allowed
