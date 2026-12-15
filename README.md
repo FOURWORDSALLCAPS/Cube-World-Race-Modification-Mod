@@ -27,8 +27,8 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 | **Ork** | +40% Attack Power, +30% Max HP, +50% Size, half climb/roll/dive stamina cost | -30% Stamina Regeneration, -20% Attack Speed |
 | **Goblin** | +30% Attack Speed, -30% Size | -50% Max HP, -20% Attack Power, -20% Armor |
 | **Lizardman** | +100% Swimming Speed, +20% Critical Chance | — |
-| **Undead** | +20% Attack Speed, +20% Attack Power, +20% Critical Chance; night/evening combat bonus | -25% Max HP, -25% Armor; cannot sleep / inn time-skip; morning/day combat penalty |
-| **Vampire** | 15% lifesteal melee / 9% bow·crossbow·boomerang; night/evening combat bonus | Cannot sleep / inn time-skip; morning/day combat penalty; Bloodlust (thirst over ~1 in-game day → up to −40% Max HP / −20% Attack Power; kills ease thirst); no staff/wand on-hit yet |
+| **Undead** | +20% Attack Speed, +20% Attack Power, +20% Critical Chance; night/evening combat bonus | -25% Max HP, -25% Armor; cannot sleep in a bed; morning/day combat penalty |
+| **Vampire** | 15% lifesteal melee / 9% bow·crossbow·boomerang; night/evening combat bonus | Cannot sleep in a bed; morning/day combat penalty; Bloodlust (thirst over ~1 in-game day → up to −40% Max HP / −20% Attack Power; kills ease thirst); no staff/wand on-hit yet |
 | **Frogman** | +150% Swimming Speed, +30% Spell Power | -15% Armor |
 
 ## How It Works
@@ -37,7 +37,7 @@ Percentages below are relative to the vanilla base (e.g. `×1.3` → **+30%**). 
 - **Size** (Ork / Goblin) is applied each tick via appearance scale.
 - **Swim speed** (Lizardman / Frogman) uses a movement hook — the swimming skill field alone does not change physics. Boat movement is not boosted.
 - **Ork** climb / roll / dive stamina costs are halved by patching the game’s stamina float constants.
-- **Undead / Vampire** cannot sleep on beds and cannot open innkeeper dialog (no time skip); innkeeper replies with a refuse chat line.
+- **Undead / Vampire** cannot sleep on beds. Paying an innkeeper to skip the night still works.
 - **Undead / Vampire** day cycle (Attack Power, Spell Power, Attack Speed): Morning 5–9 −10%, Day 9–17 −25%, Evening 17–21 +10%, Night 21–5 +25%. Chat announces each phase change. Does not change Max HP (Vampire Bloodlust still can).
 - **Vampire** heals for 15% of damage from physical melee hits, or 9% from bow / crossbow / boomerang. Staff / wand have no on-hit drain yet.
 - **Vampire** ninja and scout (town subclass) keep half of the Shift+Space flip's upward speed (`kFlipUpScale`). The race already flies, so the full impulse was launching them. Warrior spin-jump is unchanged.
@@ -61,7 +61,7 @@ The release includes [`RaceModificationMod.ini`](RaceModificationMod.ini). Every
 Deleting the ini, or leaving a line as `on`, turns that mechanic back on. Values are only `on` or `off` (`true` / `false`, `1` / `0`). Anything else is ignored and the mechanic stays on. Racial stat percentages are not in this file.
 
 - `dark_time` — Undead and Vampire deal more or less damage as the day turns to night.
-- `dark_rest` — Undead and Vampire cannot sleep in a bed or skip time at an inn.
+- `dark_rest` — Undead and Vampire cannot sleep in a bed. Innkeeper night skip stays available.
 - `vampire_lifesteal` — Vampire heals from melee hits, and a little from bows, crossbows, and boomerangs.
 - `vampire_bloodlust` — Vampire grows thirsty without kills and loses Max HP and Attack Power until they feed.
 - `dwarf_lamp` — Dwarf lamp light reaches farther.

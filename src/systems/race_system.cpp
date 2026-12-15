@@ -22,7 +22,6 @@ void RaceSystem::ResetMechanicState() {
 
 void RaceSystem::OnNoLocalPlayer(cube::Game* game) {
     tickPlayer = nullptr;
-    darkRest.NoteGame(game);
     if (!hasLocalPlayer) {
         return;
     }
@@ -36,7 +35,6 @@ void RaceSystem::OnNoLocalPlayer(cube::Game* game) {
 
 void RaceSystem::Update(cube::Game* game, cube::Creature* player) {
     tickPlayer = player;
-    darkRest.BeginTick(game);
 
     // Name check covers swaps where local id did not change and we missed a null-player tick.
     const bool identityChanged = !hasLocalPlayer
@@ -107,7 +105,6 @@ void RaceSystem::SyncChatVisual(cube::Game* game) {
 }
 
 void RaceSystem::OnGetKeyboardState(BYTE* diKeys) {
-    darkRest.OnGetKeyboardState(diKeys);
     VampireFlightJump::OnKeyboard(diKeys);
 }
 
