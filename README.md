@@ -3,6 +3,8 @@
 A mod for Cube World that adds racial traits to characters.
 Each race receives unique bonuses and penalties to their stats.
 
+**Current release:** **0.2.0**
+
 **Target game:** Cube World Steam **1.0.0-1**. Hardcoded memory addresses (RVAs), instruction patches, and animation ids assume that build; other versions need those addresses re-checked.
 
 ## Installing
@@ -63,3 +65,8 @@ Deleting the ini, or leaving a line as `on`, turns that mechanic back on. Values
 - `swim_speed` — Lizardman and Frogman swim faster; boats are unchanged.
 - `appearance_scale` — Ork is larger and Goblin is smaller.
 - `ork_stamina_cost` — Ork spends less stamina to climb, roll, and dive.
+
+## Acknowledgments
+
+- [AbsoluteHawk](https://github.com/AbsoluteHawk) — thank you for testing and helping catch issues before release
+- The [Cube World Discord](https://discord.gg/cubeworld) community — thank you for the support and help spreading the word

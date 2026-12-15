@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.8)
 project(RaceModificationMod)
 add_subdirectory(CWSDK)
-add_library(RaceModificationMod-v0.0.1 SHARED
+add_library(RaceModificationMod-v0.2.0 SHARED
 "main.cpp"
 "src/mod.cpp"
 "src/config/feature.h"
@@ -34,4 +34,4 @@ add_library(RaceModificationMod-v0.0.1 SHARED
 "src/enums/classes.h"
 "src/enums/npc_class_types.h"
 "src/enums/weapon_types.h")
-target_link_libraries(RaceModificationMod-v0.0.1 LINK_PUBLIC CWSDK)
+target_link_libraries(RaceModificationMod-v0.2.0 LINK_PUBLIC CWSDK)
